@@ -1,0 +1,112 @@
+"""
+Embedding model registry for CodeSense.
+
+    from indexing.embedder import load_embedding_model
+    model = load_embedding_model("all-MiniLM-L6-v2")
+    vecs = model.encode(["def add(a, b): ..."])          # (n, dim), L2-normalized
+    qvecs = model.encode_queries(["function that sums"])  # query-side prefix applied
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    name: str
+    loader: str            # "sentence_transformers" | "unixcoder"
+    dim: int
+    size_mb: int           # approximate size on disk
+    note: str
+    query_prefix: str = ""  # prepended to queries only, never to code chunks
+
+
+REGISTRY: dict[str, ModelSpec] = {
+    "all-MiniLM-L6-v2": ModelSpec(
+        "all-MiniLM-L6-v2", "sentence_transformers", 384, 90,
+        "Current baseline (general-purpose text model).",
+    ),
+    "microsoft/unixcoder-base": ModelSpec(
+        "microsoft/unixcoder-base", "unixcoder", 768, 500,
+        "Code model; <encoder-only> prefix + mean pooling.",
+    ),
+    "BAAI/bge-small-en-v1.5": ModelSpec(
+        "BAAI/bge-small-en-v1.5", "sentence_transformers", 384, 130,
+        "BGE small, general retrieval. Queries use an instruction prefix.",
+        query_prefix="Represent this sentence for searching relevant passages: ",
+    ),
+}
+
+
+def _normalize(x: np.ndarray) -> np.ndarray:
+    norms = np.linalg.norm(x, axis=1, keepdims=True)
+    return (x / np.clip(norms, 1e-12, None)).astype(np.float32)
+
+
+class SentenceTransformerEmbedder:
+    def __init__(self, spec: ModelSpec):
+        from sentence_transformers import SentenceTransformer
+        self.spec = spec
+        self.model = SentenceTransformer(spec.name)
+
+    def encode(self, texts: list[str], batch_size: int = 32) -> np.ndarray:
+        out = self.model.encode(
+            texts, batch_size=batch_size, show_progress_bar=False,
+            convert_to_numpy=True,
+        )
+        return _normalize(np.asarray(out))
+
+    def encode_queries(self, texts: list[str], batch_size: int = 32) -> np.ndarray:
+        return self.encode([self.spec.query_prefix + t for t in texts], batch_size)
+
+
+class UniXcoderEmbedder:
+    """UniXcoder: [CLS] <encoder-only> [SEP] tokens [SEP], then mean pooling."""
+
+    def __init__(self, spec: ModelSpec, max_length: int = 512):
+        import torch
+        from transformers import AutoModel, AutoTokenizer
+        self.spec = spec
+        self.max_length = max_length
+        self.torch = torch
+        self.tok = AutoTokenizer.from_pretrained(spec.name)
+        self.model = AutoModel.from_pretrained(spec.name).eval()
+
+    def _ids(self, text: str) -> list[int]:
+        t = self.tok
+        tokens = t.tokenize(text)[: self.max_length - 4]
+        tokens = [t.cls_token, "<encoder-only>", t.sep_token] + tokens + [t.sep_token]
+        return t.convert_tokens_to_ids(tokens)
+
+    def encode(self, texts: list[str], batch_size: int = 16) -> np.ndarray:
+        torch = self.torch
+        pad = self.tok.pad_token_id
+        chunks = []
+        for i in range(0, len(texts), batch_size):
+            batch = [self._ids(x) for x in texts[i : i + batch_size]]
+            width = max(len(b) for b in batch)
+            ids = torch.tensor([b + [pad] * (width - len(b)) for b in batch])
+            mask = (ids != pad).unsqueeze(-1)
+            with torch.no_grad():
+                hidden = self.model(input_ids=ids, attention_mask=mask.squeeze(-1)).last_hidden_state
+            pooled = (hidden * mask).sum(1) / mask.sum(1)
+            chunks.append(pooled.cpu().numpy())
+        return _normalize(np.concatenate(chunks))
+
+    def encode_queries(self, texts: list[str], batch_size: int = 16) -> np.ndarray:
+        return self.encode(texts, batch_size)
+
+
+_LOADERS = {
+    "sentence_transformers": SentenceTransformerEmbedder,
+    "unixcoder": UniXcoderEmbedder,
+}
+
+
+def load_embedding_model(name: str):
+    if name not in REGISTRY:
+        raise ValueError(f"Unknown model '{name}'. Available: {list(REGISTRY)}")
+    spec = REGISTRY[name]
+    return _LOADERS[spec.loader](spec)

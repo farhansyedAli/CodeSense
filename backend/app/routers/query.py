@@ -11,11 +11,25 @@ from app.config import settings
 from app.database import get_db
 from app.services import llm_service
 from app.services import repository_service as svc
+from retrieval.pipeline import retrieve
 
 router = APIRouter(tags=["query"])
 
 INDEXES_DIR = Path(__file__).resolve().parent.parent.parent.parent / "data" / "indexes"
 _model_cache: dict[str, SentenceTransformer] = {}
+_bm25_cache: dict[str, object] = {}
+
+
+def _get_bm25_index(repo_id: str):
+    if repo_id in _bm25_cache:
+        return _bm25_cache[repo_id]
+    path = INDEXES_DIR / repo_id / "bm25.json"
+    if not path.exists():
+        return None
+    from retrieval.bm25 import BM25Index
+    index = BM25Index.load(str(path))
+    _bm25_cache[repo_id] = index
+    return index
 
 
 def _load_index(repo_id: str):
@@ -64,10 +78,18 @@ async def query(
 
     chunks, embeddings, model, _metadata = _load_index(repo_id)
 
-    # Embed the query and retrieve the most similar chunks
-    query_vec = model.encode([question], show_progress_bar=False)
-    similarities = cosine_similarity(query_vec, embeddings)[0]
-    top_indices = np.argsort(similarities)[::-1][: settings.llm_top_k]
+    bm25_index = _get_bm25_index(repo_id)
+    ranked = retrieve(
+        question=question,
+        chunks=chunks,
+        embeddings=embeddings,
+        model=model,
+        bm25_index=bm25_index,
+        mode=settings.retrieval_mode,
+        top_k=settings.llm_top_k,
+    )
+    top_indices = [idx for idx, _score in ranked]
+    score_by_idx = {idx: float(score) for idx, score in ranked}
 
     # Build the response payload (previews) and the LLM input (full code)
     results = []
@@ -75,7 +97,7 @@ async def query(
     for idx in top_indices:
         chunk = chunks[idx]
         results.append({
-            "score": float(similarities[idx]),
+            "score": score_by_idx[idx],
             "file": chunk["file_path"],
             "start_line": chunk["start_line"],
             "end_line": chunk["end_line"],

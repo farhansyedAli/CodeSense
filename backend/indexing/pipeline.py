@@ -100,7 +100,7 @@ def chunk_repository(repo_path: Path, on_progress: Callable | None = None):
             # Module overview chunk
             lines = code.split("\n")
             all_chunks.append({
-                "chunk_id": f"{rel_path}::overview",
+                "chunk_id": f"{rel_path}::overview::{1}",
                 "file_path": rel_path,
                 "start_line": 1,
                 "end_line": min(len(lines), 120),
@@ -112,7 +112,7 @@ def chunk_repository(repo_path: Path, on_progress: Callable | None = None):
             # Function/class chunks
             for node in nodes:
                 all_chunks.append({
-                    "chunk_id": f"{rel_path}::{node['name']}",
+                    "chunk_id": f"{rel_path}::{node['name']}::{node['start_line']}",
                     "file_path": rel_path,
                     "start_line": node["start_line"],
                     "end_line": node["end_line"],
@@ -279,6 +279,12 @@ def index_repository(
             "graph_edges": graph.number_of_edges(),
             "embedding_model": model_name,
         }, f, indent=2)
+
+    from retrieval.bm25 import BM25Index
+    bm25 = BM25Index.build(chunks)
+    bm25.save(str(index_dir / "bm25.json"))
+    print(f"[pipeline] BM25 index saved ({len(bm25.df)} terms, "
+          f"{bm25.N} docs, avgdl={bm25.avgdl:.1f})")
 
     report("complete", 100)
 

@@ -21,6 +21,8 @@ class ModelSpec:
     size_mb: int           # approximate size on disk
     note: str
     query_prefix: str = ""  # prepended to queries only, never to code chunks
+    venv: str = ""     # for loader == "subprocess_venv": folder under backend/
+    worker: str = ""   # worker script under backend/indexing/
 
 
 REGISTRY: dict[str, ModelSpec] = {
@@ -40,6 +42,11 @@ REGISTRY: dict[str, ModelSpec] = {
         "microsoft/graphcodebert-base": ModelSpec(
         "microsoft/graphcodebert-base", "roberta_cls", 768, 500,
         "RoBERTa-style code model; CLS pooling (mean pooling was degenerate).",
+    ),
+        "jinaai/jina-embeddings-v2-base-code": ModelSpec(
+        "jinaai/jina-embeddings-v2-base-code", "subprocess_venv", 768, 600,
+        "Code model; needs transformers 4.37 + Python 3.11, so runs in venv_jina via subprocess.",
+        venv="venv_jina", worker="jina_worker.py",
     ),
 }
 
@@ -137,11 +144,47 @@ class RobertaClsEmbedder:
     def encode_queries(self, texts: list[str], batch_size: int = 16) -> np.ndarray:
         return self.encode(texts, batch_size)
 
+class SubprocessVenvEmbedder:
+    """Runs a model in a separate venv (needed when its dependencies conflict).
+
+    Each encode() call starts the worker, so the model reloads every time.
+    Pass big batches, not single texts. Fine for evaluation; not for serving.
+    """
+
+    def __init__(self, spec: ModelSpec):
+        import sys
+        from pathlib import Path
+        self.spec = spec
+        backend = Path(__file__).resolve().parent.parent
+        sub = "Scripts/python.exe" if sys.platform == "win32" else "bin/python"
+        self.python = backend / spec.venv / sub
+        self.worker = Path(__file__).resolve().parent / spec.worker
+        if not self.python.exists():
+            raise FileNotFoundError(f"{self.python} not found. Create {spec.venv} first.")
+
+    def encode(self, texts: list[str], batch_size: int = 16) -> np.ndarray:
+        import json, subprocess, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            inp, out = Path(tmp) / "in.json", Path(tmp) / "out.npy"
+            inp.write_text(json.dumps({"texts": texts}), encoding="utf-8")
+            r = subprocess.run(
+                [str(self.python), str(self.worker), str(inp), str(out)],
+                capture_output=True, text=True,
+            )
+            if r.returncode != 0:
+                raise RuntimeError(f"{self.spec.name} worker failed:\n{r.stderr[-800:]}")
+            return np.load(out)
+
+    def encode_queries(self, texts: list[str], batch_size: int = 16) -> np.ndarray:
+        return self.encode(texts, batch_size)
+
 
 _LOADERS = {
     "sentence_transformers": SentenceTransformerEmbedder,
     "unixcoder": UniXcoderEmbedder,
     "roberta_cls": RobertaClsEmbedder,
+    "subprocess_venv": SubprocessVenvEmbedder,
 }
 
 

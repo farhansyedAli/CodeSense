@@ -39,6 +39,13 @@ REGISTRY: dict[str, ModelSpec] = {
     ),
 }
 
+# Models evaluated on paper and dropped before testing (sizes from Hugging Face
+# metadata, 2026-11). Both exceed the 2 GB free-tier RAM limit.
+DROPPED: dict[str, str] = {
+    "BAAI/bge-code-v1": "1.54B params, 6.19 GB of files; ~6 GB RAM in float32.",
+    "nomic-ai/nomic-embed-code": "7.07B params, 28.3 GB of files; ~28 GB RAM in float32.",
+}
+
 
 def _normalize(x: np.ndarray) -> np.ndarray:
     norms = np.linalg.norm(x, axis=1, keepdims=True)

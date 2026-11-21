@@ -37,6 +37,10 @@ REGISTRY: dict[str, ModelSpec] = {
         "BGE small, general retrieval. Queries use an instruction prefix.",
         query_prefix="Represent this sentence for searching relevant passages: ",
     ),
+        "microsoft/graphcodebert-base": ModelSpec(
+        "microsoft/graphcodebert-base", "roberta_cls", 768, 500,
+        "RoBERTa-style code model; CLS pooling (mean pooling was degenerate).",
+    ),
 }
 
 # Models evaluated on paper and dropped before testing (sizes from Hugging Face
@@ -105,10 +109,39 @@ class UniXcoderEmbedder:
     def encode_queries(self, texts: list[str], batch_size: int = 16) -> np.ndarray:
         return self.encode(texts, batch_size)
 
+class RobertaClsEmbedder:
+    """GraphCodeBERT-style encoder: CLS-token pooling (mean pooling was degenerate)."""
+
+    def __init__(self, spec: ModelSpec, max_length: int = 512):
+        import torch
+        from transformers import AutoModel, AutoTokenizer
+        self.spec = spec
+        self.max_length = max_length
+        self.torch = torch
+        self.tok = AutoTokenizer.from_pretrained(spec.name)
+        self.model = AutoModel.from_pretrained(spec.name).eval()
+
+    def encode(self, texts: list[str], batch_size: int = 16) -> np.ndarray:
+        torch = self.torch
+        chunks = []
+        for i in range(0, len(texts), batch_size):
+            enc = self.tok(
+                texts[i : i + batch_size], padding=True, truncation=True,
+                max_length=self.max_length, return_tensors="pt",
+            )
+            with torch.no_grad():
+                hidden = self.model(**enc).last_hidden_state
+            chunks.append(hidden[:, 0, :].cpu().numpy())
+        return _normalize(np.concatenate(chunks))
+
+    def encode_queries(self, texts: list[str], batch_size: int = 16) -> np.ndarray:
+        return self.encode(texts, batch_size)
+
 
 _LOADERS = {
     "sentence_transformers": SentenceTransformerEmbedder,
     "unixcoder": UniXcoderEmbedder,
+    "roberta_cls": RobertaClsEmbedder,
 }
 
 

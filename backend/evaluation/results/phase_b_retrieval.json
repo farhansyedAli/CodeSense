@@ -455,6 +455,120 @@
           "hits_top5": 0
         }
       ]
+    },
+    "microsoft/graphcodebert-base": {
+      "model": "microsoft/graphcodebert-base",
+      "dim": 768,
+      "metrics": {
+        "recall@1": 0.0,
+        "recall@5": 0.0,
+        "recall@10": 0.0,
+        "precision@5": 0.0,
+        "mrr": 0.0,
+        "weighted": 0.0
+      },
+      "per_query": [
+        {
+          "id": "req-01",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "req-02",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "req-03",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "req-04",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "req-05",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "req-06",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "req-07",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "req-08",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "req-09",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "req-10",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "fl-01",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "fl-02",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "fl-03",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "fl-04",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "fl-05",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "fl-06",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "fl-07",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "fl-08",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "fl-09",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "fl-10",
+          "rank": null,
+          "hits_top5": 0
+        }
+      ]
     }
   },
   "config": {

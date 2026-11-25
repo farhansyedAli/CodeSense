@@ -1,6 +1,6 @@
 # Phase C judge spot-check
 
-Sample: 6 answers, targeted (not random): 5 with gold missed from the top 5, 1 with gold retrieved. Scored blind (model name, judge score and gold_in_top5 hidden, order shuffled) by a junior team member using the Section 3.4 rubric. The junior reported using no AI tool and no outside source (self-reported, not verifiable).
+Sample: 6 answers, targeted (not random): 5 with gold missed from the top 5, 1 with gold retrieved. Scored blind (model name, judge score and gold_in_top5 hidden, order shuffled) by a team member who was not the ground-truth reviewer using the Section 3.4 rubric. He reported using no AI tool and no outside source.
 
 | Case | Run | Gold in top 5 | Judge | Junior | Judge grounded | Junior supported |
 |---|---|---|---|---|---|---|
@@ -20,4 +20,4 @@ Findings:
 - D: gold chunk missed, but the retrieved call site let the model name the right function; gold_in_top5 is a strict measure.
 - The grounded flag is unreliable at claim level; reported as a side column only.
 
-Limitations: n=6, targeted sample, one scorer, junior saw the same rubric and gold source as the judge, scorer independence from the ground-truth review not confirmed. This checks suspicious cases and does not estimate overall judge accuracy.
+Limitations: n=6, targeted sample, one scorer, junior saw the same rubric and gold source as the judge, scorer was a different person from the ground-truth reviewer (independent of the labels). This checks suspicious cases and does not estimate overall judge accuracy.

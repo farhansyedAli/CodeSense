@@ -1,0 +1,44 @@
+{
+  "A": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "req-07",
+    "gold_in_top5": true,
+    "judge_score": 4,
+    "judge_grounded": true
+  },
+  "B": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "req-02",
+    "gold_in_top5": false,
+    "judge_score": 5,
+    "judge_grounded": false
+  },
+  "C": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "fl-08",
+    "gold_in_top5": false,
+    "judge_score": 1,
+    "judge_grounded": false
+  },
+  "D": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "req-04",
+    "gold_in_top5": false,
+    "judge_score": 4,
+    "judge_grounded": false
+  },
+  "E": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "fl-02",
+    "gold_in_top5": false,
+    "judge_score": 2,
+    "judge_grounded": false
+  },
+  "F": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "req-05",
+    "gold_in_top5": false,
+    "judge_score": 3,
+    "judge_grounded": false
+  }
+}

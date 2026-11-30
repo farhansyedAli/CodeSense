@@ -69,6 +69,11 @@ class SentenceTransformerEmbedder:
         self.spec = spec
         self.model = SentenceTransformer(spec.name)
 
+    @property
+    def tokenizer(self):
+        """Tokenizer of the underlying model (the chunker needs it)."""
+        return self.model.tokenizer
+
     def encode(self, texts: list[str], batch_size: int = 32) -> np.ndarray:
         out = self.model.encode(
             texts, batch_size=batch_size, show_progress_bar=False,

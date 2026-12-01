@@ -258,7 +258,7 @@ What the supervisor/team needs to decide:
 2. Whether the operational cost of Jina-code (separate venv, persistent worker, pinned remote code) is acceptable for the retrieval gain.
 3. Whether a +0.105 weighted gain (BGE-small) justifies a change, given the 20-query noise.
 
-The final decision and rationale will be recorded here: [add after review]. So we've decided to move forward with following model:
+The decision was left open pending review. After discussion the team decided to adopt `BAAI/bge-small-en-v1.5`:
 
 **Decision 
 

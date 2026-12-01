@@ -125,6 +125,7 @@ If no model satisfies all of them, MiniLM stays and the result is documented.
 Notes:
 
 - Phase A used old 2048-character chunks. A second, uncontrolled latency indication comes from the Phase B embedding wall-clock times on the real 256-token workload (both repos, 4178 chunks, length-sorted batching, model load excluded): MiniLM about 5.8 min, BGE-small about 11.9 min (2.0x), UniXcoder about 40.7 min (7.0x), GraphCodeBERT about 149 min (25.7x). Jina-code was not timed, because it runs as one subprocess call with no progress output. These runs were made at different times on the same laptop, so they are indicative only.
+- Controlled latency on the shipped workload (`benchmark_latency.py`, `results/latency_controlled.json`): 200 chunks from the `greedy_sibling_merge` chunker (100 per repo), batch size 32, model load excluded, 5 alternating rounds after a warm-up. Median 98.08 s for MiniLM and 193.23 s for BGE-small, a ratio of **1.97x** (best case 1.99x, spread 2% and 3% of the median). Single-query median: 90.5 ms and 196.7 ms. A ratio near 2x is consistent with BGE-small having 12 transformer layers against 6 in MiniLM, at the same hidden size. Phase A's 4.5x is higher mainly because its 2048-character chunks were truncated at 256 tokens for MiniLM but at 512 for BGE-small, so BGE-small processed more text. Absolute times in this run were slower than in earlier runs on the same laptop (probably power throttling), so only the ratios should be used.
 - Jina's subprocess reloads the model on every call, so it cannot serve queries as built. A persistent worker would be needed.
 - Query-embedding latency (single query, warm model, median of 5): MiniLM 17 ms, BGE-small 63 ms, UniXcoder 94 ms, GraphCodeBERT 108 ms. All are far under the 500 ms limit. Jina-code was not measured, because its subprocess reloads the model on every call. The exact values are in `phase_a_isolated.json`.
 - The Phase A script is out of date. It imports names that the new chunker removed. The saved results remain valid.
@@ -214,7 +215,7 @@ After this evaluation, the team's default chunker became `greedy_sibling_merge` 
 - BGE-small keeps a higher weighted score, but the lead narrows from +0.105 to +0.035, about one to two queries' worth. R@5 is tied and P@5 is 0.01 lower. Under this chunker the two models are hard to tell apart on 20 queries.
 - MiniLM improved (0.555 to 0.585) and BGE-small decreased (0.660 to 0.620) compared with `function_level`.
 - Absolute scores are not comparable across chunkers, because fewer and larger chunks make an overlap hit easier.
-- Embedding both repos took about 4.3 min (MiniLM) and about 14.9 min (BGE-small), roughly 3.5x. The run slowed down partway through, so this is not a controlled measurement. It differs from the roughly 2x seen with `function_level`.
+- The wall-clock time for embedding both repos in this run (about 4.3 min for MiniLM and 14.9 min for BGE-small) is not a latency measurement, because the laptop slowed down partway through. Use the controlled result in Section 4.1 (1.97x). Embedding both repos took about 4.3 min (MiniLM) and about 14.9 min (BGE-small), roughly 3.5x. The run slowed down partway through, so this is not a controlled measurement. It differs from the roughly 2x seen with `function_level`.
 
 ---
 
@@ -225,7 +226,7 @@ After this evaluation, the team's default chunker became `greedy_sibling_merge` 
 | 1. Weighted > MiniLM (0.555) | n/a | Pass (0.660) | Pass (0.725) | Fail (0.545) | Fail (0) |
 | 2. R@5 down at most 2 points | n/a | Pass (+10 pts) | Pass (+30 pts) | Pass (+5 pts) | Fail (-65 pts) |
 | 3. P@5 down at most 5 points | n/a | Pass (+11 pts) | Pass (+23 pts) | Pass (+10 pts) | Fail (-22 pts) |
-| 4. Latency at most 3x MiniLM | n/a | **Fail** (4.5x in Phase A; about 2x to 3.5x on the real workload (uncontrolled), indicative) | **Fail** (10.4x; not timed in Phase B) | Fail (19.9x; about 7x on the 256-token workload) | Fail (27.4x; about 26x on the 256-token workload) |
+| 4. Latency at most 3x MiniLM | n/a | **Fail** (4.5x in Phase A; about 2x to 3.5x on the real workload (uncontrolled) and **Pass** in the controlled measurement on the shipped workload (1.97x), indicative) | **Fail** (10.4x; not timed in Phase B) | Fail (19.9x; about 7x on the 256-token workload) | Fail (27.4x; about 26x on the 256-token workload) |
 | 5. Peak RSS at most 2 GB | Pass (702 MB) | Pass (925 MB) | Pass, tight margin (1799 MB) | Pass (1045 MB) | Pass (1317 MB) |
 | 6. Query embed under 500 ms | Pass (17 ms) | Pass (63 ms) | Not measured (needs a persistent worker) | Pass (94 ms) | Pass (108 ms) |
 | 7. Downstream at least MiniLM (4.10) | n/a | Pass (4.40) | Pass (4.60) | Not run | Not run |
@@ -235,6 +236,7 @@ After this evaluation, the team's default chunker became `greedy_sibling_merge` 
 - Jina-code and BGE-small satisfy every retrieval and downstream rule. Both fail the latency rule as measured in Phase A.
 - UniXcoder and GraphCodeBERT fail on retrieval as well.
 - Rule 6 passed for every model that could be measured. It cannot be confirmed for Jina-code until a persistent worker exists, and it must be measured for the finalist before integration.
+- BGE-small satisfies every rule if latency is judged on the shipped workload (1.97x, controlled). By the Phase A definition it fails rule 4. Which measurement applies is a team decision.
 
 ---
 
@@ -244,7 +246,7 @@ After this evaluation, the team's default chunker became `greedy_sibling_merge` 
 - **Label provenance.** Labels were drafted by an LLM, reviewed by a second person and spot-checked by the author on four queries.
 - **Chunker and budget.** Phase B and Phase C use the `function_level` chunker at a fixed 256-token budget (MiniLM's limit), chosen at that time by manual inspection. The team later chose `greedy_sibling_merge` from its own evaluation, and it is now the shipped default. Section 4.5 re-checks MiniLM and BGE-small under it. The 256 budget favours MiniLM and restricts BGE-small (512) and Jina. About a third of `function_level` chunks are `fragment` (`#partN`), and the corpus includes test files. All of this is the same for every model.
 - **Earlier numbers.** An earlier 25% R@1 figure from the team's harness is not comparable (whole-file gold labels, different chunker and text).
-- **Phase A latency basis.** It used old 2048-character chunks and 100 chunks from one repository. The real-workload ratios come from uncontrolled Phase B run times and are indicative only.
+- **Phase A latency basis.** It used old 2048-character chunks and 100 chunks from one repository, and the models truncate at different lengths. A controlled measurement on the shipped chunker (Section 4.1) was added for MiniLM and BGE-small only. Jina-code, UniXcoder and GraphCodeBERT have only the Phase A figure and the uncontrolled Phase B wall-clock times.
 - **Phase C.** The judge and the answerer are the same model. The expected answer is source code, and the judge prompt is ours. The numbers are not comparable to the R&D report's 3.95. `requests` and `flask` are probably in the LLM's training data, which dilutes the retrieval effect.
 - **Jina-code operations.** It runs remote code (`trust_remote_code`), so a revision must be pinned before deployment. It needs its own Python 3.11 environment. It needs a persistent worker to serve queries. Its RAM margin below 2 GB is tight.
 - **GraphCodeBERT.** The result applies only to CLS pooling with no fine-tuning.
@@ -263,7 +265,7 @@ Options for review:
 | Option | Retrieval | Downstream | Cost and risk |
 |---|---|---|---|
 | **A. Stay on MiniLM** | Weighted 0.555, R@5 0.65 | 4.10 | No change and no integration work. Misses 7 of 20 gold functions in the top 5. |
-| **B. Switch to BGE-small** | Weighted 0.660, R@5 0.75 | 4.40 | Latency over the 3x rule in Phase A (4.5x, about 2x to 3.5x on the real workload (uncontrolled)), 925 MB RSS. Drop-in with `sentence-transformers`. Needs the query-prefix handling already in `embedder.py`. |
+| **B. Switch to BGE-small** | Weighted 0.660, R@5 0.75 | 4.40 | Latency 4.5x in Phase A (fails the 3x rule as defined), 1.97x in a controlled measurement on the shipped chunker (passes). 925 MB RSS, 197 ms per query. Drop-in with sentence-transformers. Needs the query-prefix handling already in embedder.py. |
 | **C. Switch to Jina-code** | Weighted 0.725, R@5 0.95 | 4.60 | 10.4x latency in Phase A, 1799 MB RSS. Remote code, separate Python 3.11 environment, persistent worker required. |
 
 What the supervisor/team needs to decide:
@@ -276,7 +278,7 @@ The decision was left open pending review. After discussion the team decided to 
 
 **Decision 
 
-(Decided by Team, [27/11/2026]):** `BAAI/bge-small-en-v1.5` replaces `all-MiniLM-L6-v2`. It improves the weighted retrieval score from 0.555 to 0.660 (R@1 0.40 to 0.55, R@5 0.65 to 0.75, P@5 0.22 to 0.33) and downstream answer score from 4.10 to 4.40, with 925 MB peak memory and a 63 ms query embedding. It fails the 3x latency rule as written (4.5x in Phase A, about 2x on the 256-token workload). The team accepted that trade-off. Jina-code retrieved better (0.725) but needs a separate Python 3.11 environment, remote code, a persistent worker and 1.8 GB of RAM, so it was not chosen. The latency rule was not met and was waived by this decision, not relaxed in the evaluation. A robustness run under the shipped greedy_sibling_merge chunker narrowed BGE-small's lead to +0.035 weighted (Section 4.5).
+(Decided by Team, [27/11/2026]):** `BAAI/bge-small-en-v1.5` replaces `all-MiniLM-L6-v2`. It improves the weighted retrieval score from 0.555 to 0.660 (R@1 0.40 to 0.55, R@5 0.65 to 0.75, P@5 0.22 to 0.33) and downstream answer score from 4.10 to 4.40, with 925 MB peak memory and a 63 ms query embedding. By the Phase A definition it fails the 3x latency rule (4.5x). A controlled measurement made after the decision, on the chunks the application actually produces, gives 1.97x, which passes (Section 4.1). The team chose BGE-small before that measurement existed, and it does not change the decision. Jina-code retrieved better (0.725) but needs a separate Python 3.11 environment, remote code, a persistent worker and 1.8 GB of RAM, so it was not chosen. The latency rule was not met and was waived by this decision, not relaxed in the evaluation. A robustness run under the shipped greedy_sibling_merge chunker narrowed BGE-small's lead to +0.035 weighted (Section 4.5).
 
 ---
 

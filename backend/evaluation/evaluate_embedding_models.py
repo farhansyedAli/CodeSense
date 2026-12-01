@@ -13,6 +13,7 @@ Caches live in data/indexes/_eval_cache. Delete it if the chunker changes.
 import argparse
 import csv
 import json
+import os
 import time
 from datetime import date
 from pathlib import Path
@@ -25,10 +26,11 @@ from indexing.pipeline import INDEXES_DIR, chunk_repository
 HERE = Path(__file__).parent
 GT = HERE / "ground_truth.json"
 RESULTS = HERE / "results"
-CACHE = INDEXES_DIR / "_eval_cache"
+CHUNKER = os.environ.get("EVAL_CHUNKER", "function_level")
+SUFFIX = "" if CHUNKER == "function_level" else f"_{CHUNKER}"
+CACHE = INDEXES_DIR / f"_eval_cache{SUFFIX}"
 REPOS_DIR = Path.home() / "Desktop" / "codesense_eval_repos"
 
-CHUNKER = "function_level"
 CHUNK_MODEL = "all-MiniLM-L6-v2"   # its tokenizer and max length define chunking
 TOP_K = 20
 TOP_K_SAVE = 10
@@ -145,7 +147,8 @@ def main():
     print({r: len(c) for r, c in chunks_by_repo.items()}, "chunks")
 
     RESULTS.mkdir(parents=True, exist_ok=True)
-    json_path, csv_path = RESULTS / "phase_b_retrieval.json", RESULTS / "phase_b_details.csv"
+    json_path = RESULTS / f"phase_b_retrieval{SUFFIX}.json"
+    csv_path = RESULTS / f"phase_b_details{SUFFIX}.csv"
     old = json.loads(json_path.read_text(encoding="utf-8")) if json_path.exists() else {"models": {}}
     old_rows = []
     if csv_path.exists():

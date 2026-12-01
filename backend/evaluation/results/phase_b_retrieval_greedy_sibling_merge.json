@@ -1,0 +1,256 @@
+{
+  "models": {
+    "all-MiniLM-L6-v2": {
+      "model": "all-MiniLM-L6-v2",
+      "dim": 384,
+      "metrics": {
+        "recall@1": 0.4,
+        "recall@5": 0.75,
+        "recall@10": 0.8,
+        "precision@5": 0.25,
+        "mrr": 0.5214,
+        "weighted": 0.585
+      },
+      "per_query": [
+        {
+          "id": "req-01",
+          "rank": 2,
+          "hits_top5": 2
+        },
+        {
+          "id": "req-02",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "req-03",
+          "rank": 1,
+          "hits_top5": 1
+        },
+        {
+          "id": "req-04",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "req-05",
+          "rank": 5,
+          "hits_top5": 1
+        },
+        {
+          "id": "req-06",
+          "rank": 1,
+          "hits_top5": 3
+        },
+        {
+          "id": "req-07",
+          "rank": 5,
+          "hits_top5": 1
+        },
+        {
+          "id": "req-08",
+          "rank": 1,
+          "hits_top5": 1
+        },
+        {
+          "id": "req-09",
+          "rank": 1,
+          "hits_top5": 2
+        },
+        {
+          "id": "req-10",
+          "rank": 9,
+          "hits_top5": 0
+        },
+        {
+          "id": "fl-01",
+          "rank": 1,
+          "hits_top5": 3
+        },
+        {
+          "id": "fl-02",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "fl-03",
+          "rank": 1,
+          "hits_top5": 2
+        },
+        {
+          "id": "fl-04",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "fl-05",
+          "rank": 3,
+          "hits_top5": 1
+        },
+        {
+          "id": "fl-06",
+          "rank": 1,
+          "hits_top5": 2
+        },
+        {
+          "id": "fl-07",
+          "rank": 2,
+          "hits_top5": 2
+        },
+        {
+          "id": "fl-08",
+          "rank": 3,
+          "hits_top5": 1
+        },
+        {
+          "id": "fl-09",
+          "rank": 1,
+          "hits_top5": 2
+        },
+        {
+          "id": "fl-10",
+          "rank": 4,
+          "hits_top5": 1
+        }
+      ]
+    },
+    "BAAI/bge-small-en-v1.5": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "dim": 384,
+      "metrics": {
+        "recall@1": 0.45,
+        "recall@5": 0.75,
+        "recall@10": 0.85,
+        "precision@5": 0.24,
+        "mrr": 0.6132,
+        "weighted": 0.62
+      },
+      "per_query": [
+        {
+          "id": "req-01",
+          "rank": 1,
+          "hits_top5": 2
+        },
+        {
+          "id": "req-02",
+          "rank": 14,
+          "hits_top5": 0
+        },
+        {
+          "id": "req-03",
+          "rank": 1,
+          "hits_top5": 1
+        },
+        {
+          "id": "req-04",
+          "rank": 6,
+          "hits_top5": 0
+        },
+        {
+          "id": "req-05",
+          "rank": 15,
+          "hits_top5": 0
+        },
+        {
+          "id": "req-06",
+          "rank": 1,
+          "hits_top5": 1
+        },
+        {
+          "id": "req-07",
+          "rank": 2,
+          "hits_top5": 1
+        },
+        {
+          "id": "req-08",
+          "rank": 1,
+          "hits_top5": 2
+        },
+        {
+          "id": "req-09",
+          "rank": 2,
+          "hits_top5": 2
+        },
+        {
+          "id": "req-10",
+          "rank": 2,
+          "hits_top5": 2
+        },
+        {
+          "id": "fl-01",
+          "rank": 1,
+          "hits_top5": 2
+        },
+        {
+          "id": "fl-02",
+          "rank": null,
+          "hits_top5": 0
+        },
+        {
+          "id": "fl-03",
+          "rank": 1,
+          "hits_top5": 2
+        },
+        {
+          "id": "fl-04",
+          "rank": 8,
+          "hits_top5": 0
+        },
+        {
+          "id": "fl-05",
+          "rank": 1,
+          "hits_top5": 1
+        },
+        {
+          "id": "fl-06",
+          "rank": 2,
+          "hits_top5": 2
+        },
+        {
+          "id": "fl-07",
+          "rank": 1,
+          "hits_top5": 2
+        },
+        {
+          "id": "fl-08",
+          "rank": 3,
+          "hits_top5": 1
+        },
+        {
+          "id": "fl-09",
+          "rank": 1,
+          "hits_top5": 2
+        },
+        {
+          "id": "fl-10",
+          "rank": 2,
+          "hits_top5": 1
+        }
+      ]
+    }
+  },
+  "config": {
+    "date": "2026-12-01",
+    "chunker": "greedy_sibling_merge",
+    "chunk_tokenizer_model": "all-MiniLM-L6-v2",
+    "token_budget": 256,
+    "embedded_text": "embed_text (header + code)",
+    "top_k": 20,
+    "repos": {
+      "requests": {
+        "url": "https://github.com/psf/requests",
+        "commit": "3c7baaa05ab4aa49cc819ce3a819d260de19c157"
+      },
+      "flask": {
+        "url": "https://github.com/pallets/flask",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e"
+      }
+    },
+    "chunk_counts": {
+      "requests": 719,
+      "flask": 1017
+    },
+    "recall_definition": "hit rate: any chunk in top-k overlaps a gold range",
+    "weighted_score": "0.5*R@1 + 0.3*R@5 + 0.2*R@10"
+  }
+}

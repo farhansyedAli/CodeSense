@@ -26,14 +26,14 @@ Open **http://localhost:5173**. Vite forwards every `/api/...` request to
 
 ## Features
 
-| View | What it does | Backend route |
-| --- | --- | --- |
-| Repositories (sidebar) | List, live indexing progress, connect, re-index | `GET/POST /api/repositories` |
-| Ask the codebase | Chat with Markdown answers, clickable source citations, per-repo history | `POST /api/query` |
-| Source panel | Highlighted source with the cited lines marked | `GET /api/file` |
-| Architecture | Package / module / function graph, search, node details | `GET /api/graph/{id}` |
-| Security | OSV.dev dependency scan with severity summary | `POST /api/security/analyze` |
-| Impact analysis | Callers of a function/class up to 3 levels, built from the function graph | `GET /api/graph/{id}?level=function` |
+| View                   | What it does                                                              | Backend route                          |
+| ---------------------- | ------------------------------------------------------------------------- | -------------------------------------- |
+| Repositories (sidebar) | List, live indexing progress, connect, re-index                           | `GET/POST /api/repositories`         |
+| Ask the codebase       | Chat with Markdown answers, clickable source citations, per-repo history  | `POST /api/query`                    |
+| Source panel           | Highlighted source with the cited lines marked                            | `GET /api/file`                      |
+| Architecture           | Package / module / function graph, search, node details                   | `GET /api/graph/{id}`                |
+| Security               | OSV.dev dependency scan with severity summary                             | `POST /api/security/analyze`         |
+| Impact analysis        | Callers of a function/class up to 3 levels, built from the function graph | `GET /api/graph/{id}?level=function` |
 
 Chat history, recent questions and the selected repo are kept in `localStorage`.
 

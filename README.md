@@ -620,11 +620,11 @@ Reads `requirements*.txt` and `package.json` (plus `package-lock.json` when pres
 
 `status` is `"ok"` or `"no_dependencies"` (no dependency files found, or none readable; `message` explains which). Each result has a `status` of `vulnerable`, `clean`, or `unchecked`.
 
-| HTTP status | When                                                      |
-| :---------- | :-------------------------------------------------------- |
-| `400`     | `repo_id` is not a valid identifier                     |
-| `404`     | The repository files are not on disk (not indexed yet)    |
-| `503`     | OSV.dev could not be reached or timed out                 |
+| HTTP status | When                                                   |
+| :---------- | :----------------------------------------------------- |
+| `400`     | `repo_id` is not a valid identifier                  |
+| `404`     | The repository files are not on disk (not indexed yet) |
+| `503`     | OSV.dev could not be reached or timed out              |
 
 ---
 
@@ -744,24 +744,24 @@ Security tab ── table, summary counts, fix versions
 
 ### 14.2 Severity Bands
 
-| Severity | CVSS score                                    |
-| :------- | :-------------------------------------------- |
-| Critical | 9.0 – 10.0                                    |
-| High     | 7.0 – 8.9                                     |
-| Medium   | 4.0 – 6.9                                     |
-| Low      | 0.1 – 3.9                                     |
-| Unknown  | No CVSS v3 score or severity label available  |
+| Severity | CVSS score                                   |
+| :------- | :------------------------------------------- |
+| Critical | 9.0 – 10.0                                  |
+| High     | 7.0 – 8.9                                   |
+| Medium   | 4.0 – 6.9                                   |
+| Low      | 0.1 – 3.9                                   |
+| Unknown  | No CVSS v3 score or severity label available |
 
 ### 14.3 How Versions Are Resolved
 
-| Declared in the file                           | Version checked                  | Shown as                   |
-| :--------------------------------------------- | :------------------------------- | :------------------------- |
-| `requests==2.19.0`                           | `2.19.0`                       | exact                      |
-| `django>=2.2`                                | `2.2` (lowest allowed)         | *inferred*               |
-| `"lodash": "^4.17.0"` with a lockfile entry  | version from `package-lock.json` | exact                    |
-| `"lodash": "^4.17.0"` without a lockfile     | `4.17.0`                       | *inferred*               |
-| `numpy` (no version)                         | not checked                      | listed as "not checked"    |
-| Git URLs, local paths, `-r other.txt`        | not checked                      | listed as "skipped"        |
+| Declared in the file                          | Version checked                    | Shown as                |
+| :-------------------------------------------- | :--------------------------------- | :---------------------- |
+| `requests==2.19.0`                          | `2.19.0`                         | exact                   |
+| `django>=2.2`                               | `2.2` (lowest allowed)           | *inferred*            |
+| `"lodash": "^4.17.0"` with a lockfile entry | version from `package-lock.json` | exact                   |
+| `"lodash": "^4.17.0"` without a lockfile    | `4.17.0`                         | *inferred*            |
+| `numpy` (no version)                        | not checked                        | listed as "not checked" |
+| Git URLs, local paths, `-r other.txt`       | not checked                        | listed as "skipped"     |
 
 Inferred versions can over-report, because pip or npm usually install a newer release than the lowest allowed one.
 

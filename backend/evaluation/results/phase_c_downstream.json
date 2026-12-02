@@ -1,0 +1,56 @@
+{
+  "judge_model": "openai/gpt-oss-120b",
+  "temperature": 0,
+  "rubric": "R&D report Section 3.4 (verbatim)",
+  "note": "judge = same model as answerer (as in R&D report); expected answer = gold source code",
+  "results": {
+    "all-MiniLM-L6-v2": {
+      "n": 20,
+      "mean_score": 4.1,
+      "mean_when_gold_retrieved": 4.92,
+      "n_gold_retrieved": 13,
+      "mean_when_gold_missed": 2.57,
+      "n_gold_missed": 7,
+      "grounded_rate": 0.65,
+      "score_counts": {
+        "1": 3,
+        "2": 0,
+        "3": 2,
+        "4": 2,
+        "5": 13
+      }
+    },
+    "BAAI/bge-small-en-v1.5": {
+      "n": 20,
+      "mean_score": 4.4,
+      "mean_when_gold_retrieved": 4.93,
+      "n_gold_retrieved": 15,
+      "mean_when_gold_missed": 2.8,
+      "n_gold_missed": 5,
+      "grounded_rate": 0.55,
+      "score_counts": {
+        "1": 1,
+        "2": 0,
+        "3": 3,
+        "4": 2,
+        "5": 14
+      }
+    },
+    "jinaai/jina-embeddings-v2-base-code": {
+      "n": 20,
+      "mean_score": 4.6,
+      "mean_when_gold_retrieved": 4.74,
+      "n_gold_retrieved": 19,
+      "mean_when_gold_missed": 2,
+      "n_gold_missed": 1,
+      "grounded_rate": 0.7,
+      "score_counts": {
+        "1": 0,
+        "2": 1,
+        "3": 0,
+        "4": 5,
+        "5": 14
+      }
+    }
+  }
+}

@@ -5,7 +5,7 @@ import numpy as np
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sklearn.metrics.pairwise import cosine_similarity
-from sentence_transformers import SentenceTransformer
+from indexing.embedder import REGISTRY, load_embedding_model
 
 from app.config import settings
 from app.database import get_db
@@ -15,7 +15,7 @@ from app.services import repository_service as svc
 router = APIRouter(tags=["query"])
 
 INDEXES_DIR = Path(__file__).resolve().parent.parent.parent.parent / "data" / "indexes"
-_model_cache: dict[str, SentenceTransformer] = {}
+_model_cache: dict = {}
 
 
 def _load_index(repo_id: str):
@@ -34,8 +34,35 @@ def _load_index(repo_id: str):
     embeddings = np.load(index_dir / "embeddings.npz")["embeddings"]
     model_name = metadata["embedding_model"]
 
+    # Integrity checks: a damaged or mismatched index must fail loudly.
+    expected_dim = metadata.get("embedding_dim")   # absent in older indexes
+    if expected_dim is not None and embeddings.shape[1] != expected_dim:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Index is inconsistent: embeddings have {embeddings.shape[1]} dimensions, "
+                   f"metadata says {expected_dim}. Re-index the repository.",
+        )
+    if embeddings.shape[0] != len(chunks):
+        raise HTTPException(
+            status_code=500,
+            detail="Index is inconsistent: embedding count does not match chunk count. "
+                   "Re-index the repository.",
+        )
+
+    # Query with the SAME model that built this index.
+    if model_name not in REGISTRY:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Index was built with unknown model {model_name!r}. Re-index the repository.",
+        )
+    if REGISTRY[model_name].loader == "subprocess_venv":
+        raise HTTPException(
+            status_code=501,
+            detail=f"{model_name} cannot serve queries (it needs a persistent worker). "
+                   "Re-index with another model.",
+        )
     if model_name not in _model_cache:
-        _model_cache[model_name] = SentenceTransformer(model_name)
+        _model_cache[model_name] = load_embedding_model(model_name)
     model = _model_cache[model_name]
 
     return chunks, embeddings, model, metadata
@@ -65,7 +92,13 @@ async def query(
     chunks, embeddings, model, _metadata = _load_index(repo_id)
 
     # Embed the query and retrieve the most similar chunks
-    query_vec = model.encode([question], show_progress_bar=False)
+    # encode_queries applies the model's query-side prefix (needed by BGE).
+    query_vec = model.encode_queries([question])
+    if query_vec.shape[1] != embeddings.shape[1]:
+        raise HTTPException(
+            status_code=500,
+            detail="Query and index embedding sizes differ. Re-index the repository.",
+        )
     similarities = cosine_similarity(query_vec, embeddings)[0]
     top_indices = np.argsort(similarities)[::-1][: settings.llm_top_k]
 

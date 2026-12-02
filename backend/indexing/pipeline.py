@@ -19,6 +19,7 @@ from tree_sitter import Parser, Language
 import tree_sitter_python as tspython
 
 from .chunker import CHUNKERS
+from .embedder import REGISTRY, load_embedding_model
 from .graph_builder import (
     build_dependency_graph as ast_build_dependency_graph,
     GRAPH_BUILDER_VERSION as AST_GRAPH_BUILDER_VERSION,
@@ -33,7 +34,12 @@ DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
 REPOS_DIR = DATA_DIR / "repos"
 INDEXES_DIR = DATA_DIR / "indexes"
 
-EMBEDDING_MODEL = "all-MiniLM-L6-v2"   # Sprint 1 only; Sprint 2 will upgrade
+# Chosen in FYP-9 (backend/docs/embedding_model_evaluation.md). Override per call
+# with the embedding_model argument of index_repository().
+DEFAULT_EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
+# Chunks are cut at 256 tokens, the budget used in the FYP-9 evaluation. It is fixed
+# here (not read from the model) so chunking does not change with the model.
+CHUNK_TOKEN_BUDGET = 256
 # Default picked by Sprint-2 chunker eval on a 20-query Flask ground truth:
 # greedy_sibling_merge scored R@5 = 0.80 / MRR = 0.58, versus the next-best
 # at R@5 = 0.60 / MRR = 0.49. See backend/evaluation/results/chunker_eval.json.
@@ -122,7 +128,7 @@ def generate_embeddings(chunks, model, on_progress: Callable | None = None):
         on_progress("embedding", 40)
 
     print(f"[pipeline] Embedding {len(texts)} chunks...")
-    embeddings = model.encode(texts, show_progress_bar=True, batch_size=32)
+    embeddings = model.encode(texts, batch_size=32)
     embeddings = np.asarray(embeddings, dtype=np.float32)
 
     if on_progress:
@@ -131,11 +137,11 @@ def generate_embeddings(chunks, model, on_progress: Callable | None = None):
     return embeddings
 
 
-def _load_embedding_model():
-    from sentence_transformers import SentenceTransformer
-    print(f"[pipeline] Loading embedding model: {EMBEDDING_MODEL}")
-    model = SentenceTransformer(EMBEDDING_MODEL)
-    return model
+def _load_embedding_model(name: str):
+    if name not in REGISTRY:
+        raise ValueError(f"Unknown embedding model {name!r}; valid: {list(REGISTRY)}")
+    print(f"[pipeline] Loading embedding model: {name}")
+    return load_embedding_model(name)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -185,6 +191,7 @@ def index_repository(
     repo_url: str,
     on_progress: Callable[[str, int], None] | None = None,
     pat: str | None = None,
+    embedding_model: str = DEFAULT_EMBEDDING_MODEL,
 ) -> dict:
     """
     Full indexing pipeline for one repository.
@@ -203,9 +210,11 @@ def index_repository(
 
     # 2. Load embedding model (needed up-front so the chunker shares its tokenizer
     #    and token budget with the embedder).
-    model = _load_embedding_model()
-    tokenizer = model.tokenizer
-    budget = int(model.max_seq_length)
+    model = _load_embedding_model(embedding_model)
+    tokenizer = getattr(model, "tokenizer", None)
+    if tokenizer is None:
+        raise ValueError(f"{embedding_model!r} cannot be used for indexing: no tokenizer.")
+    budget = CHUNK_TOKEN_BUDGET
 
     # 3. Chunk
     chunks, skipped_files = chunk_repository(
@@ -253,7 +262,8 @@ def index_repository(
             "chunk_count": len(chunks),
             "graph_nodes": graph.number_of_nodes(),
             "graph_edges": graph.number_of_edges(),
-            "embedding_model": EMBEDDING_MODEL,
+            "embedding_model": embedding_model,
+            "embedding_dim": int(embeddings.shape[1]),
             "chunker_name": CHUNKER_NAME,
             "token_budget": budget,
             "graph_builder_version": GRAPH_BUILDER_VERSION,
@@ -267,7 +277,8 @@ def index_repository(
         "chunk_count": len(chunks),
         "graph_nodes": graph.number_of_nodes(),
         "graph_edges": graph.number_of_edges(),
-        "embedding_model": EMBEDDING_MODEL,
+        "embedding_model": embedding_model,
+        "embedding_dim": int(embeddings.shape[1]),
         "chunker_name": CHUNKER_NAME,
         "skipped_files": skipped_files,
     }

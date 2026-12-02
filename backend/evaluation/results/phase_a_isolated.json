@@ -1,0 +1,129 @@
+{
+  "results": [
+    {
+      "model": "all-MiniLM-L6-v2",
+      "expected_dim": 384,
+      "loader": "sentence_transformers",
+      "load_s": 17.51,
+      "rss_after_load_mb": 508,
+      "dim": 384,
+      "finite": true,
+      "similar": 0.72,
+      "unrelated": -0.008,
+      "wall_s_per_100": 7.22,
+      "encode_s_per_100": 7.22,
+      "query_ms_median": 17,
+      "peak_rss_mb": 702,
+      "checks": {
+        "no_nan_inf": true,
+        "dim_matches": true,
+        "similar_gt_0.7": true,
+        "unrelated_lt_0.7": true,
+        "latency_le_3x_minilm": true,
+        "peak_rss_le_2gb": true,
+        "query_lt_500ms": true
+      },
+      "phase_a_pass": true
+    },
+    {
+      "model": "microsoft/unixcoder-base",
+      "expected_dim": 768,
+      "loader": "unixcoder",
+      "load_s": 11.94,
+      "rss_after_load_mb": 370,
+      "dim": 768,
+      "finite": true,
+      "similar": 0.606,
+      "unrelated": 0.089,
+      "wall_s_per_100": 143.56,
+      "encode_s_per_100": 143.56,
+      "query_ms_median": 94,
+      "peak_rss_mb": 1045,
+      "checks": {
+        "no_nan_inf": true,
+        "dim_matches": true,
+        "similar_gt_0.7": false,
+        "unrelated_lt_0.7": true,
+        "latency_le_3x_minilm": false,
+        "peak_rss_le_2gb": true,
+        "query_lt_500ms": true
+      },
+      "phase_a_pass": false
+    },
+    {
+      "model": "BAAI/bge-small-en-v1.5",
+      "expected_dim": 384,
+      "loader": "sentence_transformers",
+      "load_s": 18.24,
+      "rss_after_load_mb": 548,
+      "dim": 384,
+      "finite": true,
+      "similar": 0.724,
+      "unrelated": 0.515,
+      "wall_s_per_100": 32.47,
+      "encode_s_per_100": 32.47,
+      "query_ms_median": 63,
+      "peak_rss_mb": 925,
+      "checks": {
+        "no_nan_inf": true,
+        "dim_matches": true,
+        "similar_gt_0.7": true,
+        "unrelated_lt_0.7": true,
+        "latency_le_3x_minilm": false,
+        "peak_rss_le_2gb": true,
+        "query_lt_500ms": true
+      },
+      "phase_a_pass": false
+    },
+    {
+      "model": "microsoft/graphcodebert-base",
+      "expected_dim": 768,
+      "loader": "roberta_cls",
+      "load_s": 14.22,
+      "rss_after_load_mb": 846,
+      "dim": 768,
+      "finite": true,
+      "similar": 0.947,
+      "unrelated": 0.719,
+      "wall_s_per_100": 197.79,
+      "encode_s_per_100": 197.79,
+      "query_ms_median": 108,
+      "peak_rss_mb": 1317,
+      "checks": {
+        "no_nan_inf": true,
+        "dim_matches": true,
+        "similar_gt_0.7": true,
+        "unrelated_lt_0.7": false,
+        "latency_le_3x_minilm": false,
+        "peak_rss_le_2gb": true,
+        "query_lt_500ms": true
+      },
+      "phase_a_pass": false
+    },
+    {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "expected_dim": 768,
+      "loader": "subprocess_venv",
+      "load_s": 0.0,
+      "rss_after_load_mb": 48,
+      "dim": 768,
+      "finite": true,
+      "similar": 0.744,
+      "unrelated": 0.059,
+      "wall_s_per_100": 89.68,
+      "subprocess_overhead_s": 14.49,
+      "encode_s_per_100": 75.19,
+      "query_ms_median": null,
+      "peak_rss_mb": 1799,
+      "checks": {
+        "no_nan_inf": true,
+        "dim_matches": true,
+        "similar_gt_0.7": true,
+        "unrelated_lt_0.7": true,
+        "latency_le_3x_minilm": false,
+        "peak_rss_le_2gb": true
+      },
+      "phase_a_pass": false
+    }
+  ]
+}

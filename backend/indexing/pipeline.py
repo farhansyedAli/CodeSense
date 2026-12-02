@@ -9,7 +9,9 @@ the progress reporting have changed.
 import os
 import json
 import shutil
+import stat
 import subprocess
+import sys
 from pathlib import Path
 from typing import Callable
 
@@ -17,6 +19,13 @@ import numpy as np
 import networkx as nx
 from tree_sitter import Parser, Language
 import tree_sitter_python as tspython
+
+from .chunker import CHUNKERS
+from .embedder import REGISTRY, load_embedding_model
+from .graph_builder import (
+    build_dependency_graph as ast_build_dependency_graph,
+    GRAPH_BUILDER_VERSION as AST_GRAPH_BUILDER_VERSION,
+)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -27,8 +36,17 @@ DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
 REPOS_DIR = DATA_DIR / "repos"
 INDEXES_DIR = DATA_DIR / "indexes"
 
-EMBEDDING_MODEL = "all-MiniLM-L6-v2"   # Sprint 1 only; Sprint 2 will upgrade
-EMBED_CHAR_LIMIT = 2048
+# Chosen in FYP-9 (backend/docs/embedding_model_evaluation.md). Override per call
+# with the embedding_model argument of index_repository().
+DEFAULT_EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
+# Chunks are cut at 256 tokens, the budget used in the FYP-9 evaluation. It is fixed
+# here (not read from the model) so chunking does not change with the model.
+CHUNK_TOKEN_BUDGET = 256
+# Default picked by Sprint-2 chunker eval on a 20-query Flask ground truth:
+# greedy_sibling_merge scored R@5 = 0.80 / MRR = 0.58, versus the next-best
+# at R@5 = 0.60 / MRR = 0.49. See backend/evaluation/results/chunker_eval.json.
+CHUNKER_NAME = os.environ.get("CODESENSE_CHUNKER", "greedy_sibling_merge")
+GRAPH_BUILDER_VERSION = AST_GRAPH_BUILDER_VERSION
 MAX_REPO_LOC = 100_000                 # Prototype size cap
 
 
@@ -127,77 +145,75 @@ def chunk_repository(repo_path: Path, on_progress: Callable | None = None):
             pct = int(10 + (i + 1) / total * 20)   # 10% to 30%
             on_progress("parsing", pct)
 
-    return all_chunks
+    Returns (chunks, skipped_files). Each skipped entry is {file, reason}.
+    """
+    chunker = CHUNKERS.get(chunker_name)
+    if chunker is None:
+        raise ValueError(
+            f"Unknown chunker {chunker_name!r}; valid: {sorted(CHUNKERS)}"
+        )
+    chunks, skipped = chunker(repo_path, tokenizer, budget, on_progress=on_progress)
+    return chunks, skipped
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Embeddings
 # ─────────────────────────────────────────────────────────────────────────────
 
-def generate_embeddings(chunks, on_progress: Callable | None = None):
-    """Embed every chunk. Returns (embeddings_array, model, model_name)."""
-    from sentence_transformers import SentenceTransformer
-
-    print(f"[pipeline] Loading embedding model: {EMBEDDING_MODEL}")
-    model = SentenceTransformer(EMBEDDING_MODEL)
-    texts = [c["code"][:EMBED_CHAR_LIMIT] for c in chunks]
+def generate_embeddings(chunks, model, on_progress: Callable | None = None):
+    """Embed every chunk's header-prefixed embed_text. Returns the embeddings array."""
+    texts = [c["embed_text"] for c in chunks]
 
     if on_progress:
         on_progress("embedding", 40)
 
     print(f"[pipeline] Embedding {len(texts)} chunks...")
-    embeddings = model.encode(texts, show_progress_bar=True, batch_size=32)
+    embeddings = model.encode(texts, batch_size=32)
     embeddings = np.asarray(embeddings, dtype=np.float32)
 
     if on_progress:
         on_progress("embedding", 75)
 
-    return embeddings, model, EMBEDDING_MODEL
+    return embeddings
+
+
+def _load_embedding_model(name: str):
+    if name not in REGISTRY:
+        raise ValueError(f"Unknown embedding model {name!r}; valid: {list(REGISTRY)}")
+    print(f"[pipeline] Loading embedding model: {name}")
+    return load_embedding_model(name)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Graph
 # ─────────────────────────────────────────────────────────────────────────────
 
-def build_dependency_graph(chunks):
-    """Identifier-based call graph (same as spike)."""
-    import re
-    ident_re = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+def build_dependency_graph(chunks, repo_path=None, trace_file=None):
+    """AST-based dependency graph. Delegates to `graph_builder.py`.
 
-    graph = nx.DiGraph()
-    name_to_ids = {}
-
-    for chunk in chunks:
-        if chunk["chunk_type"] in ("func", "class"):
-            node_id = f"{chunk['file_path']}::{chunk['name']}"
-            graph.add_node(
-                node_id,
-                type=chunk["chunk_type"],
-                file=chunk["file_path"],
-                lines=f"{chunk['start_line']}-{chunk['end_line']}",
-            )
-            name_to_ids.setdefault(chunk["name"], []).append(node_id)
-
-    for chunk in chunks:
-        if chunk["chunk_type"] not in ("func", "class"):
-            continue
-        source_id = f"{chunk['file_path']}::{chunk['name']}"
-        tokens = set(ident_re.findall(chunk["code"]))
-        for name, targets in name_to_ids.items():
-            if name == chunk["name"] or len(name) < 3:
-                continue
-            if name not in tokens:
-                continue
-            for target_id in targets:
-                if source_id != target_id:
-                    graph.add_edge(source_id, target_id)
-
-    return graph
+    Signature extended with `repo_path` (optional, required for real analysis)
+    and `trace_file` (optional, overlays dynamic call edges). Old callers that
+    pass only `chunks` get an empty graph with the builder version stamped,
+    and a warning on stderr.
+    """
+    return ast_build_dependency_graph(chunks, repo_path=repo_path, trace_file=trace_file)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Full Pipeline
 # ─────────────────────────────────────────────────────────────────────────────
+
+def remove_dir(path: Path) -> None:
+    """Delete a folder, including git's read-only files (needed on Windows)."""
+    def _make_writable_and_retry(func, p, _exc):
+        os.chmod(p, stat.S_IWRITE)
+        func(p)
+
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=_make_writable_and_retry)
+    else:
+        shutil.rmtree(path, onerror=_make_writable_and_retry)
+
 
 def clone_repository(repo_url: str, repo_id: str, pat: str | None = None) -> Path:
     """Clone a GitHub repo to local disk. Returns the local path."""
@@ -205,7 +221,7 @@ def clone_repository(repo_url: str, repo_id: str, pat: str | None = None) -> Pat
     target = REPOS_DIR / repo_id
 
     if target.exists():
-        shutil.rmtree(target)
+        remove_dir(target)
 
     url = repo_url
     if pat and "github.com" in repo_url:
@@ -227,6 +243,7 @@ def index_repository(
     repo_url: str,
     on_progress: Callable[[str, int], None] | None = None,
     pat: str | None = None,
+    embedding_model: str = DEFAULT_EMBEDDING_MODEL,
 ) -> dict:
     """
     Full indexing pipeline for one repository.
@@ -243,31 +260,51 @@ def index_repository(
     repo_path = clone_repository(repo_url, repo_id, pat=pat)
     report("cloning", 10)
 
-    # 2. Chunk
-    chunks = chunk_repository(repo_path, on_progress=on_progress)
-    report("parsing", 30)
-    print(f"[pipeline] {len(chunks)} chunks produced")
+    # 2. Load embedding model (needed up-front so the chunker shares its tokenizer
+    #    and token budget with the embedder).
+    model = _load_embedding_model(embedding_model)
+    tokenizer = getattr(model, "tokenizer", None)
+    if tokenizer is None:
+        raise ValueError(f"{embedding_model!r} cannot be used for indexing: no tokenizer.")
+    budget = CHUNK_TOKEN_BUDGET
 
-    # 3. Embed
-    embeddings, _model, model_name = generate_embeddings(
-        chunks, on_progress=on_progress
+    # 3. Chunk
+    chunks, skipped_files = chunk_repository(
+        repo_path, tokenizer, budget,
+        chunker_name=CHUNKER_NAME,
+        on_progress=on_progress,
     )
+    report("parsing", 30)
+    print(f"[pipeline] {len(chunks)} chunks produced via {CHUNKER_NAME!r}")
+    if skipped_files:
+        print(f"[pipeline] skipped {len(skipped_files)} files")
+
+    # 4. Embed
+    embeddings = generate_embeddings(chunks, model, on_progress=on_progress)
     report("embedding", 80)
 
-    # 4. Graph
-    graph = build_dependency_graph(chunks)
+    # 5. Graph
+    graph = build_dependency_graph(chunks, repo_path=repo_path)
     report("graph", 90)
 
-    # 5. Persist to disk
+    # 6. Persist to disk (chunks.json was unused — dropped).
     index_dir = INDEXES_DIR / repo_id
     index_dir.mkdir(parents=True, exist_ok=True)
 
-    chunks_meta = [{k: v for k, v in c.items() if k != "code"} for c in chunks]
-    with open(index_dir / "chunks.json", "w") as f:
-        json.dump(chunks_meta, f)
     with open(index_dir / "chunks_full.json", "w") as f:
         json.dump(chunks, f)   # with code — needed for the query endpoint
     np.savez_compressed(index_dir / "embeddings.npz", embeddings=embeddings)
+
+    # graphml cannot serialize Counter / dict graph-level attrs, so pop them
+    # out and fold them into metadata.json. The graph itself only carries
+    # scalar attrs on nodes/edges.
+    graph_stats = {
+        "edge_counts_by_type":       dict(graph.graph.pop("edge_counts_by_type", {})),
+        "edge_counts_by_source":     dict(graph.graph.pop("edge_counts_by_source", {})),
+        "edge_counts_by_confidence": dict(graph.graph.pop("edge_counts_by_confidence", {})),
+        "node_counts_by_tag":        graph.graph.pop("node_counts_by_tag", {}),
+        "call_phase_stats":          graph.graph.pop("call_phase_stats", {}),
+    }
     nx.write_graphml(graph, index_dir / "graph.graphml")
 
     with open(index_dir / "metadata.json", "w") as f:
@@ -277,7 +314,13 @@ def index_repository(
             "chunk_count": len(chunks),
             "graph_nodes": graph.number_of_nodes(),
             "graph_edges": graph.number_of_edges(),
-            "embedding_model": model_name,
+            "embedding_model": embedding_model,
+            "embedding_dim": int(embeddings.shape[1]),
+            "chunker_name": CHUNKER_NAME,
+            "token_budget": budget,
+            "graph_builder_version": GRAPH_BUILDER_VERSION,
+            "graph_stats": graph_stats,
+            "skipped_files": skipped_files,
         }, f, indent=2)
 
     from retrieval.bm25 import BM25Index
@@ -292,5 +335,8 @@ def index_repository(
         "chunk_count": len(chunks),
         "graph_nodes": graph.number_of_nodes(),
         "graph_edges": graph.number_of_edges(),
-        "embedding_model": model_name,
+        "embedding_model": embedding_model,
+        "embedding_dim": int(embeddings.shape[1]),
+        "chunker_name": CHUNKER_NAME,
+        "skipped_files": skipped_files,
     }

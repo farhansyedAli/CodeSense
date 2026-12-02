@@ -14,7 +14,7 @@ venv\Scripts\activate
 uvicorn app.main:app --reload --port 8000
 
 # 2) frontend
-cd frontend-react
+cd frontend
 npm install        # first time only
 npm run dev
 ```

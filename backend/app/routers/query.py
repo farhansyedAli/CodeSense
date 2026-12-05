@@ -16,7 +16,7 @@ from retrieval.pipeline import retrieve
 router = APIRouter(tags=["query"])
 
 INDEXES_DIR = Path(__file__).resolve().parent.parent.parent.parent / "data" / "indexes"
-_model_cache: dict[str, SentenceTransformer] = {}
+_model_cache: dict = {}
 _bm25_cache: dict[str, object] = {}
 
 

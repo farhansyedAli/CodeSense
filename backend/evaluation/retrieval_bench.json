@@ -1,0 +1,17 @@
+{
+  "repo_url_contains": "flask",
+  "queries": [
+    {"id": "q01", "question": "How are URL routes registered?", "category": "semantic", "expected": {"file_contains": "scaffold.py", "name": "route"}},
+    {"id": "q02", "question": "add_url_rule", "category": "symbol", "expected": {"file_contains": "scaffold.py", "name": "add_url_rule"}},
+    {"id": "q03", "question": "Where is the Flask application class defined?", "category": "semantic", "expected": {"file_contains": "app.py", "name": "Flask", "chunk_type": "class"}},
+    {"id": "q04", "question": "teardown_appcontext", "category": "symbol", "expected": {"file_contains": "app.py", "name": "teardown_appcontext"}},
+    {"id": "q05", "question": "How is the request context pushed?", "category": "semantic", "expected": {"file_contains": "ctx.py"}},
+    {"id": "q06", "question": "dispatch_request", "category": "symbol", "expected": {"name": "dispatch_request"}},
+    {"id": "q07", "question": "Where are HTTP error responses converted to exceptions?", "category": "semantic", "expected": {"file_contains": "app.py", "name": "handle_http_exception"}},
+    {"id": "q08", "question": "Blueprint", "category": "symbol", "expected": {"file_contains": "blueprints.py", "name": "Blueprint", "chunk_type": "class"}},
+    {"id": "q09", "question": "How is the test client instantiated?", "category": "semantic", "expected": {"file_contains": "testing.py"}},
+    {"id": "q10", "question": "before_request", "category": "symbol", "expected": {"file_contains": "scaffold.py", "name": "before_request"}},
+    {"id": "q11", "question": "How are sessions tested?", "category": "test_indicator", "expected": {"file_contains": "tests/", "chunk_type": "func"}},
+    {"id": "q12", "question": "Where is the config loaded from environment variables?", "category": "semantic", "expected": {"file_contains": "config.py"}}
+  ]
+}

@@ -285,6 +285,12 @@ def index_repository(
             "skipped_files": skipped_files,
         }, f, indent=2)
 
+    from retrieval.bm25 import BM25Index
+    bm25 = BM25Index.build(chunks)
+    bm25.save(str(index_dir / "bm25.json"))
+    print(f"[pipeline] BM25 index saved ({len(bm25.df)} terms, "
+          f"{bm25.N} docs, avgdl={bm25.avgdl:.1f})")
+
     report("complete", 100)
 
     return {

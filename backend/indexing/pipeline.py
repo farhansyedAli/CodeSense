@@ -98,52 +98,14 @@ def parse_python_file(parser, language, file_path: str):
     return nodes, code
 
 
-def chunk_repository(repo_path: Path, on_progress: Callable | None = None):
-    """Walk the repository and produce chunks."""
-    parser, language = _get_parser()
-    all_chunks = []
-
-    py_files = [
-        f for f in repo_path.rglob("*.py")
-        if not any(skip in str(f) for skip in
-                   ("site-packages", "venv", ".venv", "node_modules"))
-    ]
-    total = len(py_files)
-
-    for i, file_path in enumerate(py_files):
-        try:
-            nodes, code = parse_python_file(parser, language, str(file_path))
-            rel_path = str(file_path.relative_to(repo_path)).replace("\\", "/")
-
-            # Module overview chunk
-            lines = code.split("\n")
-            all_chunks.append({
-                "chunk_id": f"{rel_path}::overview::{1}",
-                "file_path": rel_path,
-                "start_line": 1,
-                "end_line": min(len(lines), 120),
-                "chunk_type": "module",
-                "name": Path(rel_path).stem,
-                "code": "\n".join(lines[:120]),
-            })
-
-            # Function/class chunks
-            for node in nodes:
-                all_chunks.append({
-                    "chunk_id": f"{rel_path}::{node['name']}::{node['start_line']}",
-                    "file_path": rel_path,
-                    "start_line": node["start_line"],
-                    "end_line": node["end_line"],
-                    "chunk_type": node["type"],
-                    "name": node["name"],
-                    "code": node["source"],
-                })
-        except Exception as e:
-            print(f"[pipeline] Skipping {file_path}: {e}")
-
-        if on_progress and total > 0:
-            pct = int(10 + (i + 1) / total * 20)   # 10% to 30%
-            on_progress("parsing", pct)
+def chunk_repository(
+    repo_path: Path,
+    tokenizer,
+    budget: int,
+    chunker_name: str = CHUNKER_NAME,
+    on_progress: Callable | None = None,
+):
+    """Walk the repository and produce chunks via the configured chunker.
 
     Returns (chunks, skipped_files). Each skipped entry is {file, reason}.
     """

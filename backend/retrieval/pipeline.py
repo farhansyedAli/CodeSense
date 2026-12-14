@@ -21,7 +21,8 @@ DEFAULT_CONFIGS: dict[str, dict] = {
 
 
 def _dense_rank(question: str, candidates: list[int], embeddings: np.ndarray, model, top_k: int) -> list[tuple[int, float]]:
-    qvec = model.encode([question], show_progress_bar=False)
+    encoder = getattr(model, "encode_queries", None) or model.encode
+    qvec = encoder([question])
     sims = cosine_similarity(qvec, embeddings)[0]
     ranked = sorted(((idx, float(sims[idx])) for idx in candidates), key=lambda item: item[1], reverse=True)
     return ranked[:top_k]

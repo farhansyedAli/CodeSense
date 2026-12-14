@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +17,36 @@ router = APIRouter(tags=["query"])
 
 INDEXES_DIR = Path(__file__).resolve().parent.parent.parent.parent / "data" / "indexes"
 _model_cache: dict[str, SentenceTransformer] = {}
+
+# Test files are usually most of a repository (68% of Flask's chunks) and are
+# short and full of keywords, so they crowd out the real code in the results.
+# Unless the question is about tests, rank them lower and keep at most one.
+_TEST_FILE = re.compile(r"(^|/)(tests?|testing)/|(^|/)test_[^/]*\.py$|_test\.py$|(^|/)conftest\.py$")
+_ASKS_ABOUT_TESTS = re.compile(r"\btest", re.IGNORECASE)
+TEST_PENALTY = 0.85
+MAX_TEST_CHUNKS = 1
+
+
+def _rank_chunks(question: str, chunks: list, similarities: np.ndarray, k: int) -> list[int]:
+    """Return the indices of the k best chunks, with test files ranked lower."""
+    if _ASKS_ABOUT_TESTS.search(question):
+        return list(np.argsort(similarities)[::-1][:k])
+
+    is_test = np.array([bool(_TEST_FILE.search(c["file_path"])) for c in chunks])
+    scores = np.where(is_test, similarities * TEST_PENALTY, similarities)
+    order = np.argsort(scores)[::-1]
+
+    picked, tests = [], 0
+    for idx in order:
+        if is_test[idx] and tests >= MAX_TEST_CHUNKS:
+            continue
+        picked.append(int(idx))
+        tests += int(is_test[idx])
+        if len(picked) == k:
+            return picked
+    # a repository with almost no real code: fill up with the remaining tests
+    picked += [int(i) for i in order if int(i) not in picked][: k - len(picked)]
+    return picked
 
 
 def _load_index(repo_id: str):
@@ -67,7 +98,7 @@ async def query(
     # Embed the query and retrieve the most similar chunks
     query_vec = model.encode([question], show_progress_bar=False)
     similarities = cosine_similarity(query_vec, embeddings)[0]
-    top_indices = np.argsort(similarities)[::-1][: settings.llm_top_k]
+    top_indices = _rank_chunks(question, chunks, similarities, settings.llm_top_k)
 
     # Build the response payload (previews) and the LLM input (full code)
     results = []
@@ -121,4 +152,4 @@ async def query(
             for r in results
         ],
         "top_results": results,
-    }
+    }

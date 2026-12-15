@@ -1,0 +1,542 @@
+{
+  "all-MiniLM-L6-v2|req-01": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "req-01",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": false,
+    "reason": "The answer correctly describes the session's request preparation and merging logic using the proper functions, but it mentions the send call which is not shown in the provided snippets."
+  },
+  "all-MiniLM-L6-v2|req-02": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "req-02",
+    "gold_in_top5": false,
+    "error": null,
+    "score": 5,
+    "grounded": false,
+    "reason": "Correctly identifies Session.resolve_redirects in src/requests/sessions.py, but the claim about method changes isn\u2019t directly supported by the shown snippets"
+  },
+  "all-MiniLM-L6-v2|req-03": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "req-03",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies the extract_cookies_to_jar function, explains how it builds mock request/response objects and uses jar.extract_cookies, and cites the exact call sites in adapters and sessions, all supported by the shown snippets."
+  },
+  "all-MiniLM-L6-v2|req-04": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "req-04",
+    "gold_in_top5": false,
+    "error": null,
+    "score": 3,
+    "grounded": false,
+    "reason": "Identifies the __call__ method and that it uses _basic_auth_str, but does not explain the actual base64 construction and cites behavior not shown in the snippets."
+  },
+  "all-MiniLM-L6-v2|req-05": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "req-05",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies src/requests/auth.py build_digest_header as the place where the response digest is computed and cites supporting snippet."
+  },
+  "all-MiniLM-L6-v2|req-06": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "req-06",
+    "gold_in_top5": false,
+    "error": null,
+    "score": 4,
+    "grounded": false,
+    "reason": "Correctly identifies HTTPAdapter.cert_verify as where TLS settings are applied, but includes an unsupported claim about SSLContext details being described in snippet\u202f2, which is not shown."
+  },
+  "all-MiniLM-L6-v2|req-07": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "req-07",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies Request._encode_files in src/requests/models.py, explains it calls encode_multipart_formdata to produce a bytes body and content\u2011type header, and all claims are supported by the shown snippets."
+  },
+  "all-MiniLM-L6-v2|req-08": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "req-08",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "The answer accurately describes the two\u2011step decision process in should_bypass_proxies, correctly referencing no_proxy handling and the fallback to proxy_bypass, all supported by the shown snippets."
+  },
+  "all-MiniLM-L6-v2|req-09": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "req-09",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies CaseInsensitiveDict in src/requests/structures.py and cites snippet showing case\u2011insensitive header lookup."
+  },
+  "all-MiniLM-L6-v2|req-10": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "req-10",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 4,
+    "grounded": true,
+    "reason": "Correctly identifies src/requests/models.py and the raise_for_status method where the exception is raised, but only mentions the 5xx case, omitting the 4xx handling."
+  },
+  "all-MiniLM-L6-v2|fl-01": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "fl-01",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "The answer correctly identifies Flask.handle_exception, describes the lookup fallback, signal, propagation, logging, and optional 500 handler as shown in the snippets."
+  },
+  "all-MiniLM-L6-v2|fl-02": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "fl-02",
+    "gold_in_top5": false,
+    "error": null,
+    "score": 1,
+    "grounded": true,
+    "reason": "The answer incorrectly states the call is not present, while the expected location is src/flask/app.py dispatch_request, so the answer is wrong."
+  },
+  "all-MiniLM-L6-v2|fl-03": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "fl-03",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "The answer correctly identifies Flask.make_response as the function handling conversion, accurately describes handling of each return type, and all claims are supported by the shown code snippets."
+  },
+  "all-MiniLM-L6-v2|fl-04": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "fl-04",
+    "gold_in_top5": false,
+    "error": null,
+    "score": 1,
+    "grounded": true,
+    "reason": "The answer fails to name the correct file and function (match_request in src/flask/ctx.py) and instead points to request.endpoint, which does not answer where the matching occurs."
+  },
+  "all-MiniLM-L6-v2|fl-05": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "fl-05",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "The answer correctly identifies src/flask/templating.py render_template, explains the lookup via get_or_select_template and rendering via _render, matching the shown code."
+  },
+  "all-MiniLM-L6-v2|fl-06": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "fl-06",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "The answer correctly identifies flask.send_file, explains its header handling and caching logic, and all claims are supported by the provided code snippets."
+  },
+  "all-MiniLM-L6-v2|fl-07": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "fl-07",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": false,
+    "reason": "Answer correctly identifies flash storing messages in the session under \"_flashes\" and retrieval via get_flashed_messages, but the claim about session persistence across requests and clearing of messages is not directly supported by the shown snippets."
+  },
+  "all-MiniLM-L6-v2|fl-08": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "fl-08",
+    "gold_in_top5": false,
+    "error": null,
+    "score": 1,
+    "grounded": false,
+    "reason": "The answer identifies the TaggedJSONSerializer, not the URLSafeTimedSerializer created in get_signing_serializer, so it does not answer where the signing serializer is created and makes an unsupported claim."
+  },
+  "all-MiniLM-L6-v2|fl-09": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "fl-09",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly explains that app.config.from_envvar reads the env var, raises RuntimeError if missing (unless silent), and then loads the file via from_pyfile, with citations from the shown snippets."
+  },
+  "all-MiniLM-L6-v2|fl-10": {
+    "model": "all-MiniLM-L6-v2",
+    "query_id": "fl-10",
+    "gold_in_top5": false,
+    "error": null,
+    "score": 3,
+    "grounded": false,
+    "reason": "The answer correctly notes that locate_app imports the module and calls find_best_app when no name is given, but it oversimplifies find_best_app's logic and adds details not shown in the snippets."
+  },
+  "BAAI/bge-small-en-v1.5|req-01": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "req-01",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 4,
+    "grounded": false,
+    "reason": "The answer correctly describes the overall process of merging defaults, preparing, and sending, but cites an incorrect snippet for the request-building step, making the claim unsupported by the shown code."
+  },
+  "BAAI/bge-small-en-v1.5|req-02": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "req-02",
+    "gold_in_top5": false,
+    "error": null,
+    "score": 3,
+    "grounded": false,
+    "reason": "The answer mentions resolve_redirects but incorrectly attributes the redirect chain to SessionRedirectMixin and adds unsupported details about header dropping, so it is only partially correct and not fully grounded in the shown snippets."
+  },
+  "BAAI/bge-small-en-v1.5|req-03": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "req-03",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "The answer correctly identifies src/requests/cookies.py extract_cookies_to_jar and accurately describes its cookie-saving process, matching the shown code."
+  },
+  "BAAI/bge-small-en-v1.5|req-04": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "req-04",
+    "gold_in_top5": false,
+    "error": null,
+    "score": 4,
+    "grounded": false,
+    "reason": "The answer correctly identifies the use of _basic_auth_str in HTTPBasicAuth.__call__ to build the header, but omits detailed encoding steps and makes claims about the function's return value not shown in the provided snippets."
+  },
+  "BAAI/bge-small-en-v1.5|req-05": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "req-05",
+    "gold_in_top5": false,
+    "error": null,
+    "score": 3,
+    "grounded": false,
+    "reason": "The answer identifies the general area (requests.auth module) but does not name the specific file and function (build_digest_header) and adds unsupported external knowledge."
+  },
+  "BAAI/bge-small-en-v1.5|req-06": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "req-06",
+    "gold_in_top5": false,
+    "error": null,
+    "score": 3,
+    "grounded": false,
+    "reason": "Identifies the correct functions (get_connection_with_tls_context and cert_verify) but adds an unsupported claim about SSLContext creation not shown in the snippets."
+  },
+  "BAAI/bge-small-en-v1.5|req-07": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "req-07",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": false,
+    "reason": "Answer correctly describes the _encode_files function and its use of encode_multipart_formdata, but adds details about boundary handling that are not shown in the provided snippets."
+  },
+  "BAAI/bge-small-en-v1.5|req-08": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "req-08",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies src/requests/utils.py should_bypass_proxies and accurately explains its no_proxy handling and fallback to proxy_bypass, all supported by shown snippets."
+  },
+  "BAAI/bge-small-en-v1.5|req-09": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "req-09",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies CaseInsensitiveDict in src/requests/structures.py and cites snippets confirming case\u2011insensitive header lookup."
+  },
+  "BAAI/bge-small-en-v1.5|req-10": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "req-10",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies the raise_for_status method in src/requests/models.py as where HTTP errors are turned into exceptions, with accurate details supported by the snippets."
+  },
+  "BAAI/bge-small-en-v1.5|fl-01": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "fl-01",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": false,
+    "reason": "Answer correctly describes handle_exception behavior and references correct snippets, but mentions Werkzeug conversion not shown in snippets."
+  },
+  "BAAI/bge-small-en-v1.5|fl-02": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "fl-02",
+    "gold_in_top5": false,
+    "error": null,
+    "score": 1,
+    "grounded": false,
+    "reason": "The answer fails to identify the dispatch_request method in src/flask/app.py where the view is called, and makes unsupported claims beyond the shown snippets."
+  },
+  "BAAI/bge-small-en-v1.5|fl-03": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "fl-03",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "The answer correctly identifies Flask.make_response, describes how it handles strings, bytes, dict/list, generators, and tuple unpacking exactly as shown in the snippets, and cites the appropriate source locations."
+  },
+  "BAAI/bge-small-en-v1.5|fl-04": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "fl-04",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies src/flask/ctx.py match_request as the place where URL matching occurs, matching the expected source and supported by shown snippets."
+  },
+  "BAAI/bge-small-en-v1.5|fl-05": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "fl-05",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "The answer correctly identifies src/flask/templating.py render_template, describes the lookup via jinja_env.get_or_select_template and rendering via _render, matching the shown code."
+  },
+  "BAAI/bge-small-en-v1.5|fl-06": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "fl-06",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "The answer accurately describes send_file's header and caching behavior, cites the correct file/function, and all claims are supported by the provided snippets."
+  },
+  "BAAI/bge-small-en-v1.5|fl-07": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "fl-07",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies flash storing in session and get_flashed_messages retrieving and clearing it, with accurate references to the shown code."
+  },
+  "BAAI/bge-small-en-v1.5|fl-08": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "fl-08",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies the get_signing_serializer method in SecureCookieSessionInterface as the location where the signing serializer is created, matching the shown code."
+  },
+  "BAAI/bge-small-en-v1.5|fl-09": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "fl-09",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies src/flask/config.py from_envvar and accurately describes its behavior with proper citations."
+  },
+  "BAAI/bge-small-en-v1.5|fl-10": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "query_id": "fl-10",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": false,
+    "reason": "The answer correctly identifies find_best_app and its heuristic, but the claim that locate_app delegates to find_best_app is not shown in the snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|req-01": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "req-01",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 4,
+    "grounded": false,
+    "reason": "The answer correctly identifies the prepare_request and request flow and the merging of defaults, but includes claims (e.g., creating a Request object and calling adapter.send) that are not shown in the provided snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|req-02": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "req-02",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 4,
+    "grounded": true,
+    "reason": "Correctly identifies src/requests/sessions.py resolve_redirects as the location, but incorrectly claims method-changing code isn\u2019t shown, a minor inaccuracy."
+  },
+  "jinaai/jina-embeddings-v2-base-code|req-03": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "req-03",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": false,
+    "reason": "The answer correctly names extract_cookies_to_jar and explains its role, but includes an unsupported claim about RequestsCookieJar inheritance that isn\u2019t shown in the snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|req-04": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "req-04",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "The answer correctly describes the steps performed by _basic_auth_str and cites the relevant code snippets, matching the expected behavior."
+  },
+  "jinaai/jina-embeddings-v2-base-code|req-05": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "req-05",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies build_digest_header in src/requests/auth.py and accurately describes how respdig is computed using HA1, HA2, nonce, cnonce, and KD, all supported by the snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|req-06": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "req-06",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies the cert_verify method in src/requests/adapters.py as where TLS certificate and CA bundle settings are applied, and accurately describes the behavior with evidence from the shown snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|req-07": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "req-07",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 4,
+    "grounded": true,
+    "reason": "The answer accurately describes the encoding steps and cites the correct file lines, but it omits naming the _encode_files function, a minor missing detail."
+  },
+  "jinaai/jina-embeddings-v2-base-code|req-08": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "req-08",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "The answer correctly identifies the should_bypass_proxies function in utils.py, accurately describes its no_proxy handling and fallback to proxy_bypass, and all details are supported by the provided snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|req-09": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "req-09",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies CaseInsensitiveDict as the data structure and cites supporting code snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|req-10": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "req-10",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies src/requests/models.py and the raise_for_status method that raises HTTPError for 4xx/5xx status codes, fully supported by shown snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|fl-01": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "fl-01",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "The answer correctly identifies Flask.handle_exception, describes signal, propagation, logging, InternalServerError creation, handler lookup, and 500 response, all supported by the shown snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|fl-02": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "fl-02",
+    "gold_in_top5": false,
+    "error": null,
+    "score": 2,
+    "grounded": false,
+    "reason": "The answer points to MethodView.as_view wrapper instead of the actual call in app.dispatch_request, missing the correct location; also makes claims not directly shown in the snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|fl-03": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "fl-03",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "The answer correctly identifies Flask.make_response in src/flask/app.py and accurately describes its handling of tuples, None, string/bytes/iterator bodies, dict/list JSON conversion, status and headers, all supported by the shown snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|fl-04": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "fl-04",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies match_request in src/flask/ctx.py as the place where URL matching occurs and accurately explains its behavior, with citations from the shown snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|fl-05": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "fl-05",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies render_template in src/flask/templating.py and accurately describes its lookup and rendering steps, all supported by the shown snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|fl-06": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "fl-06",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 4,
+    "grounded": false,
+    "reason": "Correctly identifies flask.send_file and its header/caching behavior, but mentions details (MIME inference, Last\u2011Modified, direct_passthrough) not shown in the provided snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|fl-07": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "fl-07",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 4,
+    "grounded": false,
+    "reason": "Answer correctly explains that flash stores messages in the session under \"_flashes\" and appends them, but it adds details about the request/response cycle and get_flashed_messages clearing that are not directly shown in the provided snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|fl-08": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "fl-08",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "Correctly identifies the module-level TaggedJSONSerializer creation and its assignment to the interface, matching the shown snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|fl-09": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "fl-09",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": true,
+    "reason": "The answer correctly identifies the from_envvar method, its location, and accurately describes its behavior as shown in the snippets."
+  },
+  "jinaai/jina-embeddings-v2-base-code|fl-10": {
+    "model": "jinaai/jina-embeddings-v2-base-code",
+    "query_id": "fl-10",
+    "gold_in_top5": true,
+    "error": null,
+    "score": 5,
+    "grounded": false,
+    "reason": "Answer correctly describes find_best_app logic and import steps, but asserts locate_app calls find_best_app, which is not shown in the snippets."
+  }
+}

@@ -1,0 +1,284 @@
+{
+  "version": 1,
+  "note": "Function-level ground truth. A retrieved chunk is a hit when the file matches and its line range overlaps a gold range. Labels are file + symbol; line ranges are resolved by build_ground_truth.py at the pinned commits.",
+  "repos": {
+    "requests": {
+      "url": "https://github.com/psf/requests",
+      "commit": "3c7baaa05ab4aa49cc819ce3a819d260de19c157"
+    },
+    "flask": {
+      "url": "https://github.com/pallets/flask",
+      "commit": "49943b5a94413a530761350f04e896f76e8d620e"
+    }
+  },
+  "queries": [
+    {
+      "id": "req-01",
+      "repo": "requests",
+      "intent": "code_flow",
+      "verified": true,
+      "question": "How does a session prepare and send a request while merging in its own default settings?",
+      "gold": [
+        {
+          "file": "src/requests/sessions.py",
+          "symbol": "request"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "symbol": "prepare_request"
+        }
+      ]
+    },
+    {
+      "id": "req-02",
+      "repo": "requests",
+      "intent": "code_flow",
+      "verified": true,
+      "question": "Where is the chain of HTTP redirects followed, including changing the method and dropping headers?",
+      "gold": [
+        {
+          "file": "src/requests/sessions.py",
+          "symbol": "resolve_redirects"
+        }
+      ]
+    },
+    {
+      "id": "req-03",
+      "repo": "requests",
+      "intent": "code_flow",
+      "verified": true,
+      "question": "How are cookies from a server response saved into a cookie jar?",
+      "gold": [
+        {
+          "file": "src/requests/cookies.py",
+          "symbol": "extract_cookies_to_jar"
+        }
+      ]
+    },
+    {
+      "id": "req-04",
+      "repo": "requests",
+      "intent": "definition_lookup",
+      "verified": true,
+      "question": "How is the Authorization header for HTTP basic authentication built?",
+      "gold": [
+        {
+          "file": "src/requests/auth.py",
+          "symbol": "_basic_auth_str"
+        }
+      ]
+    },
+    {
+      "id": "req-05",
+      "repo": "requests",
+      "intent": "code_flow",
+      "verified": true,
+      "question": "Where is the digest authentication response computed from the server's challenge?",
+      "gold": [
+        {
+          "file": "src/requests/auth.py",
+          "symbol": "build_digest_header"
+        }
+      ]
+    },
+    {
+      "id": "req-06",
+      "repo": "requests",
+      "intent": "code_flow",
+      "verified": true,
+      "question": "Where are the TLS certificate and CA bundle settings applied to a connection?",
+      "gold": [
+        {
+          "file": "src/requests/adapters.py",
+          "symbol": "cert_verify"
+        },
+        {
+          "file": "src/requests/adapters.py",
+          "symbol": "get_connection_with_tls_context"
+        }
+      ]
+    },
+    {
+      "id": "req-07",
+      "repo": "requests",
+      "intent": "code_flow",
+      "verified": true,
+      "question": "How is a multipart file upload body encoded?",
+      "gold": [
+        {
+          "file": "src/requests/models.py",
+          "symbol": "_encode_files"
+        }
+      ]
+    },
+    {
+      "id": "req-08",
+      "repo": "requests",
+      "intent": "code_flow",
+      "verified": true,
+      "question": "How does requests decide whether a host should skip the proxy?",
+      "gold": [
+        {
+          "file": "src/requests/utils.py",
+          "symbol": "should_bypass_proxies"
+        }
+      ]
+    },
+    {
+      "id": "req-09",
+      "repo": "requests",
+      "intent": "concept",
+      "verified": true,
+      "question": "Which data structure lets headers be looked up regardless of letter case?",
+      "gold": [
+        {
+          "file": "src/requests/structures.py",
+          "symbol": "CaseInsensitiveDict"
+        }
+      ]
+    },
+    {
+      "id": "req-10",
+      "repo": "requests",
+      "intent": "definition_lookup",
+      "verified": true,
+      "question": "Where is a failing HTTP status code turned into an exception?",
+      "gold": [
+        {
+          "file": "src/requests/models.py",
+          "symbol": "raise_for_status"
+        }
+      ]
+    },
+    {
+      "id": "fl-01",
+      "repo": "flask",
+      "intent": "code_flow",
+      "verified": true,
+      "question": "What happens when a view raises an exception that no handler caught, and how is the 500 response produced?",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "symbol": "handle_exception"
+        }
+      ]
+    },
+    {
+      "id": "fl-02",
+      "repo": "flask",
+      "intent": "code_flow",
+      "verified": true,
+      "question": "Where is the matched view function actually called with the URL arguments?",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "symbol": "dispatch_request"
+        }
+      ]
+    },
+    {
+      "id": "fl-03",
+      "repo": "flask",
+      "intent": "concept",
+      "verified": true,
+      "question": "How is a view's return value, such as a string, dict or tuple, converted into a response object?",
+      "gold": [
+        {
+          "file": "src/flask/app.py",
+          "symbol": "make_response"
+        }
+      ]
+    },
+    {
+      "id": "fl-04",
+      "repo": "flask",
+      "intent": "code_flow",
+      "verified": true,
+      "question": "Where is the incoming URL matched to an endpoint and its arguments?",
+      "gold": [
+        {
+          "file": "src/flask/ctx.py",
+          "symbol": "match_request"
+        }
+      ]
+    },
+    {
+      "id": "fl-05",
+      "repo": "flask",
+      "intent": "code_flow",
+      "verified": true,
+      "question": "How is a template file looked up by name and rendered with the given variables into a string?",
+      "gold": [
+        {
+          "file": "src/flask/templating.py",
+          "symbol": "render_template"
+        }
+      ]
+    },
+    {
+      "id": "fl-06",
+      "repo": "flask",
+      "intent": "code_flow",
+      "verified": true,
+      "question": "How is a file sent to the client with the right headers and caching?",
+      "gold": [
+        {
+          "file": "src/flask/helpers.py",
+          "symbol": "send_file"
+        }
+      ]
+    },
+    {
+      "id": "fl-07",
+      "repo": "flask",
+      "intent": "concept",
+      "verified": true,
+      "question": "How does flash messaging keep messages for the next request?",
+      "gold": [
+        {
+          "file": "src/flask/helpers.py",
+          "symbol": "flash"
+        }
+      ]
+    },
+    {
+      "id": "fl-08",
+      "repo": "flask",
+      "intent": "definition_lookup",
+      "verified": true,
+      "question": "Where is the serializer that signs the session cookie created?",
+      "gold": [
+        {
+          "file": "src/flask/sessions.py",
+          "symbol": "get_signing_serializer"
+        }
+      ]
+    },
+    {
+      "id": "fl-09",
+      "repo": "flask",
+      "intent": "code_flow",
+      "verified": true,
+      "question": "How does the app load configuration from a file named in an environment variable?",
+      "gold": [
+        {
+          "file": "src/flask/config.py",
+          "symbol": "from_envvar"
+        }
+      ]
+    },
+    {
+      "id": "fl-10",
+      "repo": "flask",
+      "intent": "code_flow",
+      "verified": true,
+      "question": "How does the flask command find the application object inside an imported module when no app name is given?",
+      "gold": [
+        {
+          "file": "src/flask/cli.py",
+          "symbol": "find_best_app"
+        }
+      ]
+    }
+  ]
+}

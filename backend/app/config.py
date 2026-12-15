@@ -34,4 +34,8 @@ class Settings(BaseSettings):
     llm_top_k: int = 5
     llm_max_chunk_chars: int = 2000
 
+    # Retrieval modes: dense_only, dense_filtered, bm25_only, hybrid,
+    # hybrid_filtered, hybrid_full
+    retrieval_mode: str = "hybrid_full"
+
 settings = Settings()

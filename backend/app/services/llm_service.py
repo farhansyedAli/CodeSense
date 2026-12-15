@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """You are CodeSense, an assistant that helps developers understand an unfamiliar Python codebase.
 
-You will receive a question and a numbered list of code snippets retrieved from the repository. Each snippet has a file path and a line range.
+You will receive a question and a numbered list of code snippets retrieved from the repository. Each snippet has a file path and a line range. Some snippets may include a `related:` line showing their callers and callees extracted from the AST call graph; use these to explain how the code is wired.
 
 Rules:
 1. Answer ONLY using the provided snippets. Do not invent files, functions, or behaviour that the snippets do not show.
@@ -33,6 +33,9 @@ Rules:
 4. Be concise and direct. Start with the answer, then briefly explain how the code works.
 5. Format with Markdown: short paragraphs or bullet points, `inline code` for identifiers, and fenced code blocks only for short excerpts that help the explanation. Do not paste whole snippets.
 6. Do not draw diagrams and do not add a "Diagram" heading; a diagram is added separately when it helps."""
+
+# per-snippet character limit for the diagram call
+DIAGRAM_CHUNK_CHARS = 1200
 
 _llm: Optional[ChatGroq] = None
 _diagram_llm: Optional[Any] = None
@@ -72,19 +75,33 @@ def _get_diagram_llm():
     return _diagram_llm
 
 
-def build_context(chunks: list[dict[str, Any]]) -> str:
-    """Format retrieved chunks into a numbered context block for the prompt."""
-    limit = settings.llm_max_chunk_chars
+def build_context(chunks: list[dict[str, Any]], limit: Optional[int] = None) -> str:
+    """Format retrieved chunks into a numbered context block for the prompt.
+
+    A chunk may carry an optional `graph` dict with `callers` and `callees`
+    (short names) — rendered as a `related:` line under the header.
+    """
+    limit = limit or settings.llm_max_chunk_chars
     parts = []
     for i, c in enumerate(chunks, start=1):
         code = c.get("code", "") or ""
         if len(code) > limit:
             code = code[:limit] + "\n# ... (truncated)"
-        parts.append(
+        header = (
             f"[{i}] {c['file']}:{c['start_line']}-{c['end_line']} "
-            f"({c['chunk_type']} `{c['name']}`)\n"
-            f"```python\n{code}\n```"
+            f"({c['chunk_type']} `{c['name']}`)"
         )
+        graph = c.get("graph") or {}
+        callers = graph.get("callers") or []
+        callees = graph.get("callees") or []
+        if callers or callees:
+            parts_related = []
+            if callers:
+                parts_related.append(f"called by {', '.join(callers)}")
+            if callees:
+                parts_related.append(f"calls {', '.join(callees)}")
+            header += "\nrelated: " + "; ".join(parts_related)
+        parts.append(f"{header}\n```python\n{code}\n```")
     return "\n\n".join(parts)
 
 
@@ -120,23 +137,30 @@ async def generate_answer(
         logger.warning("GROQ_API_KEY is not set; using fallback answer.")
         return None
 
-    context = build_context(chunks)
-    question_block = f"Question: {question}\n\nRetrieved code snippets:\n\n{context}"
+    question_block = (
+        f"Question: {question}\n\n"
+        f"Retrieved code snippets:\n\n{build_context(chunks)}"
+    )
+    # The diagram call gets shorter snippets: it needs the structure, not every
+    # line, and this keeps the two requests within Groq's token limits.
+    diagram_block = (
+        f"Question: {question}\n\n"
+        f"Retrieved code snippets:\n\n{build_context(chunks, limit=DIAGRAM_CHUNK_CHARS)}"
+    )
 
     # The answer and the diagram are written by two separate calls that run at
     # the same time, so adding a diagram does not make the answer slower.
     answer, spec = await asyncio.gather(
         _ask_answer(llm, question_block),
-        generate_diagram(question_block),
+        generate_diagram(diagram_block),
     )
     if not answer:
         return None
     answer = fix_citations(strip_diagrams(answer), chunks)
     if not spec and wants_diagram(question):
-        # The snippets alone were not enough (for example only small test
-        # functions were retrieved). Draw what the finished answer explains.
+        # The snippets alone were not enough: draw what the finished answer explains.
         logger.warning("No diagram from the snippets; trying again with the answer.")
-        spec = await generate_diagram(question_block, answer=answer)
+        spec = await generate_diagram(diagram_block, answer=answer)
     if spec:
         answer = insert_diagram(answer, spec)
     return answer
@@ -175,8 +199,7 @@ async def generate_diagram(question_block: str, answer: Optional[str] = None) ->
         except Exception:
             # some models do not support strict JSON mode; ask again without it
             logger.info("JSON mode failed for the diagram call; retrying without it.")
-            llm = _get_llm()
-            response = await llm.ainvoke(messages)
+            response = await _get_llm().ainvoke(messages)
         reply = _extract_text(response.content)
         spec = parse_diagram_reply(reply)
         problems = quality_problems(spec) if spec else []

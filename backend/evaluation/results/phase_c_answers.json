@@ -1,0 +1,2412 @@
+{
+  "answers": {
+    "all-MiniLM-L6-v2|req-01": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "req-01",
+      "question": "How does a session prepare and send a request while merging in its own default settings?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 76,
+          "end_line": 98,
+          "name": "merge_setting"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 542,
+          "end_line": 566,
+          "name": "Session"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 809,
+          "end_line": 839,
+          "name": "Session"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 511,
+          "end_line": 534,
+          "name": "prepare_request"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 108,
+          "end_line": 124,
+          "name": "merge_hooks"
+        }
+      ],
+      "answer": "**Answer**\n\nA `Session` builds a `PreparedRequest` by taking the explicit values supplied on the `Request` object and overlay\u2011ing the session\u2019s own defaults (headers, params, auth, cookies, hooks, etc.). The merged values are then handed to the low\u2011level `send` routine.\n\n**How it works**\n\n1. **Start with a `Request` object** \u2013 `Session.request()` receives the user\u2011supplied arguments and creates a `Request` instance (not shown).\n\n2. **Prepare the request** \u2013 `Session.prepare_request()` is called.  \n   * It extracts the URL and method from the `Request`.  \n   * It normalises the request\u2019s cookies into a `CookieJar` and merges them with the session\u2019s cookie jar via `merge_cookies`\u30104\u2020src/requests/sessions.py:511-534\u3011.\n\n3. **Merge individual settings** \u2013 Inside `Session.request()` a new `PreparedRequest` (`p`) is constructed, passing each field through `merge_setting` (or a specialised helper).  \n   * **Headers** \u2013 merged with `CaseInsensitiveDict` so session headers act as defaults\u30102\u2020src/requests/sessions.py:542-566\u3011.  \n   * **Params, auth, cookies** \u2013 merged with the session\u2019s values using `merge_setting`\u30102\u2020src/requests/sessions.py:542-566\u3011.  \n   * **Hooks** \u2013 merged via `merge_hooks`, which itself falls back to `merge_setting` when both sides have entries\u30105\u2020src/requests/sessions.py:108-124\u3011.  \n\n   The generic merging logic in `merge_setting` returns the request\u2011side value when the session side is `None`, returns the session value when the request side is `None`, and for dictionary\u2011like settings creates a new dict (default `OrderedDict`) and updates it with the request\u2019s entries\u30101\u2020src/requests/sessions.py:76-98\u3011.\n\n4. **Send the prepared request** \u2013 After the `PreparedRequest` is built, `Session.request()` calls `self.send(p, **kwargs)` (the `send` call is outside the shown fragment). The prepared request now contains the combined defaults from the session and the explicit request data.\n\nThus, a session prepares a request by normalising cookies, then merging each configurable attribute with its own defaults using `merge_setting` (or `merge_hooks`), and finally sends the resulting `PreparedRequest`.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|req-02": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "req-02",
+      "question": "Where is the chain of HTTP redirects followed, including changing the method and dropping headers?",
+      "gold_in_top5": false,
+      "retrieved": [
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 134,
+          "end_line": 147,
+          "name": "get_redirect_target"
+        },
+        {
+          "file": "tests/test_requests.py",
+          "start_line": 2310,
+          "end_line": 2318,
+          "name": "get_redirect_target"
+        },
+        {
+          "file": "tests/test_requests.py",
+          "start_line": 2309,
+          "end_line": 2318,
+          "name": "CustomRedirectSession"
+        },
+        {
+          "file": "tests/test_requests.py",
+          "start_line": 352,
+          "end_line": 358,
+          "name": "test_transfer_enc_removal_on_redirect"
+        },
+        {
+          "file": "tests/test_requests.py",
+          "start_line": 2301,
+          "end_line": 2321,
+          "name": "test_custom_redirect_mixin"
+        }
+      ],
+      "answer": "**The redirect chain is processed in `Session.resolve_redirects` (defined in `src/requests/sessions.py`).**  \n\n- The method repeatedly calls `self.get_redirect_target(resp)` to obtain the next *Location* header (the logic for that is shown in `get_redirect_target` \u2013 snippets\u202f[1] and\u202f[2\u20113]).  \n- For each new URL it builds a fresh `PreparedRequest`, **changes the HTTP method when required** (e.g., turning a POST into a GET for 302/303 responses) and **drops request\u2011specific headers** such as `Content\u2011Length`, `Content\u2011Type` and `Transfer\u2011Encoding`.  \n- The test `test_transfer_enc_removal_on_redirect` confirms that after `resolve_redirects` runs, the subsequent request has `body is None` and the listed headers are absent\u202f[4].\n\nThus, the chain of redirects\u2014including method rewrites and header purging\u2014is implemented inside `Session.resolve_redirects` in `src/requests/sessions.py`, which orchestrates the loop that follows each redirect target returned by `get_redirect_target`.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|req-03": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "req-03",
+      "question": "How are cookies from a server response saved into a cookie jar?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/cookies.py",
+          "start_line": 135,
+          "end_line": 150,
+          "name": "extract_cookies_to_jar"
+        },
+        {
+          "file": "src/requests/adapters.py",
+          "start_line": 382,
+          "end_line": 401,
+          "name": "build_response"
+        },
+        {
+          "file": "src/requests/cookies.py",
+          "start_line": 579,
+          "end_line": 601,
+          "name": "cookiejar_from_dict"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 780,
+          "end_line": 808,
+          "name": "Session"
+        },
+        {
+          "file": "src/requests/cookies.py",
+          "start_line": 391,
+          "end_line": 412,
+          "name": "RequestsCookieJar"
+        }
+      ],
+      "answer": "**Answer**\n\nWhen a response is received, Requests calls `extract_cookies_to_jar`, passing the response\u2019s cookie jar, the original request, and the low\u2011level `urllib3.HTTPResponse`.  \n\n`extract_cookies_to_jar` builds mock objects that mimic the interface expected by the standard library\u2019s `http.cookiejar.CookieJar`:\n\n```python\nreq = MockRequest(request)                     # mimic a urllib request\nres = MockResponse(response._original_response.msg)  # HTTPMessage with headers\njar.extract_cookies(res, req)                 # let the CookieJar parse Set\u2011Cookie\n```\n\nThe `CookieJar.extract_cookies` method reads the *Set\u2011Cookie* headers from the `MockResponse` and stores the resulting `Cookie` objects in the supplied jar.  \n\nThis call is made in two places:\n\n* In `Adapter.build_response` after constructing a `Response` object:\n\n```python\nextract_cookies_to_jar(response.cookies, req, resp)   # src/requests/adapters.py:382\u2011401\n```\n\n* In `Session.send` after the request finishes (and also for any redirect history):\n\n```python\nextract_cookies_to_jar(self.cookies, request, r.raw)   # src/requests/sessions.py:780\u2011808\n```\n\nThus, cookies sent by the server are saved into the session\u2019s (or response\u2019s) `RequestsCookieJar` by converting the raw HTTP headers into a mock response and letting the standard `CookieJar` extraction logic populate the jar.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|req-04": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "req-04",
+      "question": "How is the Authorization header for HTTP basic authentication built?",
+      "gold_in_top5": false,
+      "retrieved": [
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 108,
+          "end_line": 113,
+          "name": "HTTPBasicAuth"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 111,
+          "end_line": 113,
+          "name": "__call__"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 5,
+          "end_line": 6,
+          "name": "module_level@5"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 264,
+          "end_line": 266,
+          "name": "build_digest_header"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 96,
+          "end_line": 98,
+          "name": "__init__"
+        }
+      ],
+      "answer": "**Answer**\n\nThe `Authorization` header for HTTP Basic authentication is created in the `HTTPBasicAuth.__call__` method. When a request is prepared, the method calls the helper `_basic_auth_str` with the stored `username` and `password`, and assigns the returned string to the request\u2019s `Authorization` header:\n\n```python\ndef __call__(self, r):\n    r.headers[\"Authorization\"] = _basic_auth_str(self.username, self.password)\n    return r\n```\n\nThe `username` and `password` are saved when the `HTTPBasicAuth` object is instantiated (`self.username`, `self.password`)\u30105\u3011. The actual formatting (e.g., \u201cBasic <base64\u2011encoded credentials>\u201d) is performed inside `_basic_auth_str`, whose result is placed directly into the header\u30101\u2020L108-L113\u3011\u30102\u2020L111-L113\u3011.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|req-05": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "req-05",
+      "question": "Where is the digest authentication response computed from the server's challenge?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "tests/test_requests.py",
+          "start_line": 765,
+          "end_line": 773,
+          "name": "test_DIGEST_AUTH_RETURNS_COOKIE"
+        },
+        {
+          "file": "tests/test_requests.py",
+          "start_line": 810,
+          "end_line": 816,
+          "name": "test_DIGESTAUTH_QUOTES_QOP_VALUE"
+        },
+        {
+          "file": "tests/test_requests.py",
+          "start_line": 797,
+          "end_line": 817,
+          "name": "TestRequests"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 244,
+          "end_line": 263,
+          "name": "build_digest_header"
+        },
+        {
+          "file": "tests/test_requests.py",
+          "start_line": 780,
+          "end_line": 796,
+          "name": "TestRequests"
+        }
+      ],
+      "answer": "**The response is computed in `src/requests/auth.py` inside the `build_digest_header` function.**  \n\n```python\n# src/requests/auth.py:244-263\nnoncebit = f\"{nonce}:{ncvalue}:{cnonce}:auth:{HA2}\"\nrespdig = KD(HA1, noncebit)          # \u2190 response digest\n```\n\n`build_digest_header` receives the server\u2019s challenge (realm, nonce, qop, opaque, algorithm, etc.). It builds the **nonce\u2011bit string** from the challenge values (`nonce`, `ncvalue`, `cnonce`, `qop`\u202f=\u202f`auth`) together with the HA2 hash, then calls `KD(HA1, noncebit)` to produce the **response digest** (`respdig`). This value is inserted into the `Authorization` header that the client sends back to the server.  \n\nThus, the digest authentication response is calculated right after the challenge is parsed, in the `build_digest_header` routine of `src/requests/auth.py`.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|req-06": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "req-06",
+      "question": "Where are the TLS certificate and CA bundle settings applied to a connection?",
+      "gold_in_top5": false,
+      "retrieved": [
+        {
+          "file": "src/requests/certs.py",
+          "start_line": 7,
+          "end_line": 8,
+          "name": "module_level@7"
+        },
+        {
+          "file": "src/requests/adapters.py",
+          "start_line": 432,
+          "end_line": 452,
+          "name": "HTTPAdapter"
+        },
+        {
+          "file": "src/requests/adapters.py",
+          "start_line": 649,
+          "end_line": 668,
+          "name": "HTTPAdapter"
+        },
+        {
+          "file": "src/requests/certs.py",
+          "start_line": 10,
+          "end_line": 13,
+          "name": "module_level@10"
+        },
+        {
+          "file": "src/requests/api.py",
+          "start_line": 50,
+          "end_line": 66,
+          "name": "request"
+        }
+      ],
+      "answer": "**Answer**\n\nThe TLS certificate (`cert`) and CA\u2011bundle (`verify`) values are applied inside the **`HTTPAdapter`** when a request is sent:\n\n* The `send()` method (snippet\u202f3) calls `self.cert_verify(conn, request.url, verify, cert)` after obtaining a connection.  \n* `cert_verify` uses the `verify` argument (a boolean or a path to a CA bundle) and the optional `cert` argument (client\u2011side certificate) to configure the underlying urllib3 connection\u2019s **SSLContext** (as described in snippet\u202f2).  \n\nIf the caller does not supply a CA bundle, the adapter falls back to the default bundle returned by `requests.certs.where()`, which is the **certifi** bundle (snippet\u202f1).\n\n**How it works**\n\n1. `requests.request()` forwards the `verify` and `cert` arguments to the `Session` \u2192 `HTTPAdapter.send()` call (snippet\u202f5 \u2192 snippet\u202f3).  \n2. `HTTPAdapter.send()` obtains a connection via `get_connection_with_tls_context` and then invokes `cert_verify` (snippet\u202f3).  \n3. `cert_verify` builds the SSL parameters:  \n   * `verify` controls server\u2011certificate verification or supplies a custom CA bundle path.  \n   * `cert` supplies a client certificate/key pair for mTLS.  \n4. The SSLContext is attached to the urllib3 connection, which is then used for the HTTPS request.  \n\nThus, the TLS certificate and CA bundle settings are applied in `requests.adapters.HTTPAdapter.cert_verify` (triggered from `HTTPAdapter.send`). The default CA bundle comes from `requests.certs.where()` (the certifi bundle).  \n\n**Sources**\n\n* `HTTPAdapter.send` calling `cert_verify` \u2013 src/requests/adapters.py:649\u2011668\u30103\u3011  \n* Description of `verify` and `cert` parameters \u2013 src/requests/adapters.py:432\u2011452\u30102\u3011  \n* Default CA bundle provided by `requests.certs` (certifi) \u2013 src/requests/certs.py:7\u20118\u30101\u3011",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|req-07": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "req-07",
+      "question": "How is a multipart file upload body encoded?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/models.py",
+          "start_line": 249,
+          "end_line": 251,
+          "name": "_encode_files"
+        },
+        {
+          "file": "src/requests/api.py",
+          "start_line": 35,
+          "end_line": 39,
+          "name": "request"
+        },
+        {
+          "file": "tests/test_requests.py",
+          "start_line": 1894,
+          "end_line": 1900,
+          "name": "test_can_send_file_object_with_non_string_filename"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 182,
+          "end_line": 198,
+          "name": "_encode_files"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 284,
+          "end_line": 299,
+          "name": "Request"
+        }
+      ],
+      "answer": "**Answer**  \nA multipart file upload is turned into a *multipart/form\u2011data* body by the helper `encode_multipart_formdata`.  \n`Request._encode_files` gathers the file entries (as file\u2011like objects or the 2\u2011/3\u2011/4\u2011tuple forms described in the docs) and passes them to `encode_multipart_formdata`, which returns:\n\n* `body` \u2013 a **bytes** object that contains the encoded payload, built with the standard MIME multipart format (boundary strings, `Content\u2011Disposition` headers with the field name and filename, optional `Content\u2011Type` header, and the raw file bytes).  \n* `content_type` \u2013 a string like `\"multipart/form-data; boundary=----WebKitFormBoundary\u2026\"` that is later set on the request\u2019s `Content\u2011Type` header (the test checks that this header contains `\"multipart/form-data\"`).\n\nSo the upload body is a byte\u2011encoded multipart/form\u2011data payload generated by `encode_multipart_formdata`, with the appropriate `Content\u2011Type` header that includes the boundary.  \n\n**How the code works**\n\n* `Request._encode_files` validates the `files` argument and then calls `encode_multipart_formdata(new_fields)`\u30101\u2020src/requests/models.py:249-251\u3011.  \n* The `files` argument can be a dict of `{name: fileobj}` or a tuple `(filename, fileobj, content_type, \u2026)` as documented in the API docstring\u30102\u2020src/requests/api.py:35-39\u3011.  \n* The test confirms that when a file is supplied, the prepared request\u2019s `Content\u2011Type` header contains `\"multipart/form-data\"`\u30103\u2020tests/test_requests.py:1894-1900\u3011.  \n\nThus, the multipart upload body is encoded by `encode_multipart_formdata` into a bytes payload with MIME boundaries and appropriate part headers.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|req-08": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "req-08",
+      "question": "How does requests decide whether a host should skip the proxy?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 137,
+          "end_line": 146,
+          "name": "proxy_bypass"
+        },
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 810,
+          "end_line": 830,
+          "name": "should_bypass_proxies"
+        },
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 851,
+          "end_line": 870,
+          "name": "should_bypass_proxies"
+        },
+        {
+          "file": "tests/test_utils.py",
+          "start_line": 557,
+          "end_line": 565,
+          "name": "test_select_proxies"
+        },
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 885,
+          "end_line": 908,
+          "name": "select_proxy"
+        }
+      ],
+      "answer": "**Answer**\n\n`requests` decides to skip a proxy for a host by:\n\n1. **Looking at the `no_proxy` setting** (either the argument passed to `should_bypass_proxies` or the `NO_PROXY`/`no_proxy` environment variable).  \n2. **Parsing the request URL** to get its hostname (and optional port).  \n3. **Comparing the hostname** against each entry in the `no_proxy` list:  \n   * An entry matches if it is exactly the hostname (or hostname\u202f+\u202fport).  \n   * If the entry starts with a dot, the hostname is considered a match when it ends with that suffix (e.g., `\".example.com\"` matches `sub.example.com`).  \n4. If no match is found, `requests` falls back to the OS\u2011level proxy\u2011bypass logic via `proxy_bypass(hostname)`.  \n   * `proxy_bypass` checks whether proxy information is coming from the environment (`getproxies_environment()`).  \n   * If so, it calls `proxy_bypass_environment(host)`; otherwise it calls `proxy_bypass_registry(host)` to use the Windows registry.  \n5. Any exception (`TypeError`, `socket.gaierror`) during the OS check is treated as \u201cdo not bypass\u201d.  \n\nIf either the `no_proxy` match or the OS bypass check returns `True`, `should_bypass_proxies` returns `True`, meaning the host will skip the proxy.\n\n**Key code references**\n\n* `should_bypass_proxies` obtains the `no_proxy` value, parses the URL, and builds `hostname`/`host_with_port`\u202f\u30102\u2020L810-L822\u3011.  \n* It iterates over `no_proxy_hosts` and performs the exact\u2011or\u2011suffix match logic, returning `True` on a match\u30103\u2020L851-L864\u3011.  \n* When no `no_proxy` match is found, it calls `proxy_bypass(hostname)` inside a temporary env context\u30103\u2020L865-L870\u3011.  \n* `proxy_bypass` chooses between environment\u2011based or registry\u2011based bypass checks\u30101\u2020L137-L144\u3011.  \n\nThus, the decision is a two\u2011step process: first the `no_proxy` list, then the platform\u2011specific proxy\u2011bypass configuration.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|req-09": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "req-09",
+      "question": "Which data structure lets headers be looked up regardless of letter case?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/structures.py",
+          "start_line": 36,
+          "end_line": 58,
+          "name": "CaseInsensitiveDict"
+        },
+        {
+          "file": "tests/test_structures.py",
+          "start_line": 3,
+          "end_line": 3,
+          "name": "module_level@3"
+        },
+        {
+          "file": "tests/test_utils.py",
+          "start_line": 639,
+          "end_line": 655,
+          "name": "test_get_encoding_from_headers"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 565,
+          "end_line": 574,
+          "name": "prepare_headers"
+        },
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 1087,
+          "end_line": 1095,
+          "name": "check_header_validity"
+        }
+      ],
+      "answer": "**Answer:** The `CaseInsensitiveDict` data structure allows header values to be looked up without regard to the case of the header name.\n\n**Explanation**\n\n`CaseInsensitiveDict` is defined in *src/requests/structures.py* and its documentation states that a lookup such as `headers['content-encoding']` will return the value of a `'Content-Encoding'` header **regardless of how the header name was originally stored**\u3010src/requests/structures.py:36-58\u3011. This case\u2011insensitive behavior is used throughout the library (e.g., when preparing request headers) to make header access case\u2011agnostic.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|req-10": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "req-10",
+      "question": "Where is a failing HTTP status code turned into an exception?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/exceptions.py",
+          "start_line": 66,
+          "end_line": 67,
+          "name": "HTTPError"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 1165,
+          "end_line": 1171,
+          "name": "raise_for_status"
+        },
+        {
+          "file": "src/requests/status_codes.py",
+          "start_line": 93,
+          "end_line": 104,
+          "name": "module_level@23"
+        },
+        {
+          "file": "src/requests/exceptions.py",
+          "start_line": 134,
+          "end_line": 135,
+          "name": "ContentDecodingError"
+        },
+        {
+          "file": "src/requests/status_codes.py",
+          "start_line": 1,
+          "end_line": 4,
+          "name": "module_level@1"
+        }
+      ],
+      "answer": "**The conversion happens in `src/requests/models.py` inside the `Response.raise_for_status()` method.**  \n\nWhen the response\u2019s `status_code` is in the 5xx range, the method builds an error message and then raises an `HTTPError` exception:\n\n```python\nelif 500 <= self.status_code < 600:\n    http_error_msg = (\n        f\"{self.status_code} Server Error: {reason} for url: {self.url}\"\n    )\n...\nif http_error_msg:\n    raise HTTPError(http_error_msg, response=self)   # \u2190 exception raised\n```\n\n`HTTPError` is the exception class defined in `src/requests/exceptions.py` (`class HTTPError(RequestException): \u2026`)\u30101\u2020src/requests/exceptions.py:66-67\u3011. Thus, a failing (5xx) HTTP status code is turned into an `HTTPError` exception right there.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|fl-01": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "fl-01",
+      "question": "What happens when a view raises an exception that no handler caught, and how is the 500 response produced?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 916,
+          "end_line": 932,
+          "name": "handle_exception"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 916,
+          "end_line": 932,
+          "name": "Flask"
+        },
+        {
+          "file": "src/flask/sansio/app.py",
+          "start_line": 894,
+          "end_line": 913,
+          "name": "trap_http_exception"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 871,
+          "end_line": 891,
+          "name": "Flask"
+        },
+        {
+          "file": "src/flask/sansio/app.py",
+          "start_line": 878,
+          "end_line": 900,
+          "name": "App"
+        }
+      ],
+      "answer": "When a view raises an exception and Flask cannot find any error handler for it, the request ends up in **`Flask.handle_exception`**.\n\n* The request processing code first tries to locate a handler with `_find_error_handler`.  \n  If none is found, the exception is returned unchanged (`return e`)\u3010src/flask/app.py:871-891\u3011.  \n\n* Flask then calls `handle_exception`. This method **always produces a 500\u202fInternal Server Error** response. It:\n\n  1. Sends the `got_request_exception` signal.  \n  2. If `PROPAGATE_EXCEPTIONS` is `True` (e.g., debug mode), it re\u2011raises the original exception so the debugger can show it.  \n  3. Otherwise it logs the original exception and returns a `werkzeug.exceptions.InternalServerError`.  \n  4. If the application has registered a handler for `InternalServerError` or the status code `500`, that handler is invoked; the handler receives the `InternalServerError` instance, while the original exception is available as `e.original_exception`\u3010src/flask/app.py:916-932\u3011.\n\nThus, an uncaught exception from a view is turned into a 500 response (or re\u2011raised in debug), optionally passing through a user\u2011defined 500 error handler.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|fl-02": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "fl-02",
+      "question": "Where is the matched view function actually called with the URL arguments?",
+      "gold_in_top5": false,
+      "retrieved": [
+        {
+          "file": "src/flask/sansio/scaffold.py",
+          "start_line": 566,
+          "end_line": 585,
+          "name": "url_value_preprocessor"
+        },
+        {
+          "file": "tests/test_views.py",
+          "start_line": 17,
+          "end_line": 25,
+          "name": "test_basic_view"
+        },
+        {
+          "file": "tests/test_helpers.py",
+          "start_line": 135,
+          "end_line": 152,
+          "name": "TestUrlFor"
+        },
+        {
+          "file": "tests/test_helpers.py",
+          "start_line": 135,
+          "end_line": 151,
+          "name": "test_url_with_method"
+        },
+        {
+          "file": "tests/test_views.py",
+          "start_line": 28,
+          "end_line": 38,
+          "name": "test_method_based_view"
+        }
+      ],
+      "answer": "The provided snippets do not include the part of Flask that actually invokes the matched view function with the URL arguments.  \n\n- `src/flask/sansio/scaffold.py:566\u2011585` only defines the **`url_value_preprocessor`** registration API; it explains that the preprocessor receives the endpoint name and the captured values, but it does not show where the view is called.  \n- The test files (`tests/test_views.py` and `tests/test_helpers.py`) register view classes with `app.add_url_rule` and exercise them, but they never contain the routing or dispatch logic that calls the view with the captured arguments.\n\nTherefore, the location where Flask calls the matched view function with the URL arguments is not present in the supplied snippets. Additional source files (e.g., the request dispatching code in `flask/app.py` or the routing module) would be needed to pinpoint that call.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|fl-03": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "fl-03",
+      "question": "How is a view's return value, such as a string, dict or tuple, converted into a response object?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1267,
+          "end_line": 1293,
+          "name": "Flask"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1267,
+          "end_line": 1293,
+          "name": "make_response"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 174,
+          "end_line": 197,
+          "name": "make_response"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 151,
+          "end_line": 173,
+          "name": "make_response"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1339,
+          "end_line": 1359,
+          "name": "make_response"
+        }
+      ],
+      "answer": "**Answer**\n\nWhen a view returns a value, Flask passes that value to `Flask.make_response`.  \n`make_response` inspects the type of the return value and builds an instance of the\napplication\u2019s `response_class` accordingly:\n\n| Return type | What Flask does |\n|-------------|-----------------|\n| **`str`**   | Creates a response whose body is the UTF\u20118 encoded string. |\n| **`bytes` / `bytearray`** | Creates a response whose body is the raw bytes. |\n| **`dict` or `list`** | Converts the data to JSON and returns a JSON response. |\n| **`generator` / iterator** | Streams the yielded strings/bytes as the response body. |\n| **`tuple`** | Unpacks the tuple into *(body, status, headers)* (or the two\u2011element forms) and then builds the response. |\n| **already a `Response` object** | Returns it unchanged. |\n\nThe conversion steps are implemented in `Flask.make_response`:\n\n* The docstring lists the allowed types and their handling (`str`, `bytes`, `dict`,\n  `list`, `generator/iterator`, `tuple`)\u30101\u2020src/flask/app.py:1267-1293\u3011.  \n* If the view returns a **tuple**, the method extracts `rv` (the body) and `status`\n  (and optionally `headers`). It validates the tuple shape and raises a\n  `TypeError` for invalid forms\u30105\u2020src/flask/app.py:1339-1359\u3011.  \n* After unpacking, Flask ensures the body is not `None`. If the body is not already\n  an instance of the configured `response_class`, it creates one. For\n  `str`, `bytes`, or an iterator, the response class is instantiated with that\n  body, after which the extracted status code and headers are applied\u30105\u2020src/flask/app.py:1339-1359\u3011.  \n* The helper `flask.helpers.make_response` simply forwards the arguments to the\n  current app\u2019s `make_response` method, allowing developers to obtain a response\n  object manually\u30104\u2020src/flask/helpers.py:151-173\u3011\u30103\u2020src/flask/helpers.py:174-197\u3011.\n\nThus, a view\u2019s return value\u2014whether a plain string, a dict/list, or a tuple\u2014is\nconverted into a proper `Response` object by `Flask.make_response`, which\ncreates or adapts a `response_class` instance based on the value\u2019s type.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|fl-04": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "fl-04",
+      "question": "Where is the incoming URL matched to an endpoint and its arguments?",
+      "gold_in_top5": false,
+      "retrieved": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1145,
+          "end_line": 1167,
+          "name": "url_for"
+        },
+        {
+          "file": "src/flask/wrappers.py",
+          "start_line": 146,
+          "end_line": 159,
+          "name": "endpoint"
+        },
+        {
+          "file": "tests/test_blueprints.py",
+          "start_line": 817,
+          "end_line": 819,
+          "name": "bp_endpoint"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1184,
+          "end_line": 1201,
+          "name": "url_for"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 200,
+          "end_line": 220,
+          "name": "url_for"
+        }
+      ],
+      "answer": "**Answer**\n\nThe incoming URL is matched to an endpoint inside Flask\u2019s request\u2011dispatch machinery (the router). After the match, the resulting `Rule` object is stored on the request as `request.url_rule`, and the endpoint name can be read through the `request.endpoint` property.\n\n**How the code works**\n\n* `request.endpoint` is a read\u2011only property that returns the endpoint stored on the request\u2019s `url_rule` (or `None` if no match has been made)\u3010src/flask/wrappers.py:146-159\u3011.  \n* The actual matching logic that populates `request.url_rule` is part of Flask\u2019s internal routing code, which is not included in the snippets you provided.\n\nSo, the place where the URL is matched to an endpoint is in Flask\u2019s routing layer (not shown here), and the matched endpoint and its arguments become available via `request.endpoint` and `request.view_args`. The snippets only expose the accessor (`request.endpoint`) but not the matching implementation itself.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|fl-05": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "fl-05",
+      "question": "How is a template file looked up by name and rendered with the given variables into a string?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 151,
+          "end_line": 160,
+          "name": "render_template_string"
+        },
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 181,
+          "end_line": 197,
+          "name": "stream_template"
+        },
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 136,
+          "end_line": 148,
+          "name": "render_template"
+        },
+        {
+          "file": "tests/test_blueprints.py",
+          "start_line": 758,
+          "end_line": 762,
+          "name": "test_template_global"
+        },
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 200,
+          "end_line": 212,
+          "name": "stream_template_string"
+        }
+      ],
+      "answer": "**Answer**\n\nA template file is located and rendered to a string by `flask.render_template`:\n\n1. **Get the current application context** \u2013 `app_ctx._get_current_object()` returns the active `Flask` app.  \n2. **Look up the template** \u2013 the Jinja environment of the app (`ctx.app.jinja_env`) calls `get_or_select_template` with the name (or list of names). This searches the configured template folders and returns the first existing template.  \n3. **Render it** \u2013 the internal helper `_render` is called with the context object, the found `Template` instance, and the user\u2011provided variables (`**context`). `_render` returns the rendered string.\n\n```python\ndef render_template(template_name_or_list, **context):\n    ctx = app_ctx._get_current_object()                     # 1\n    template = ctx.app.jinja_env.get_or_select_template(   # 2\n        template_name_or_list\n    )\n    return _render(ctx, template, context)                 # 3\n```\n\n**Explanation**\n\n- `app_ctx._get_current_object()` pulls the current request\u2011bound app context.  \n- `jinja_env.get_or_select_template` implements the name lookup (handling a single name or a list, returning the first that exists).  \n- `_render` (not shown) merges the supplied `context` into the template\u2019s global/context and calls Jinja\u2019s `Template.render`, producing the final string.  \n\nThus, a template file is looked up by name via the Jinja environment\u2019s `get_or_select_template` and rendered with the provided variables by `_render`, returning a plain string.  \n\n*Sources*: `render_template` implementation lines\u202f136\u2011148 in `src/flask/templating.py`.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|fl-06": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "fl-06",
+      "question": "How is a file sent to the client with the right headers and caching?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 450,
+          "end_line": 464,
+          "name": "send_file"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 417,
+          "end_line": 434,
+          "name": "send_file"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 363,
+          "end_line": 384,
+          "name": "get_send_file_max_age"
+        },
+        {
+          "file": "src/flask/blueprints.py",
+          "start_line": 55,
+          "end_line": 76,
+          "name": "get_send_file_max_age"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 357,
+          "end_line": 375,
+          "name": "Flask"
+        }
+      ],
+      "answer": "**Answer**\n\n`flask.send_file` creates a `Response` that includes the proper **Content\u2011Type**, **Content\u2011Disposition**, **ETag**, **Last\u2011Modified**, and **Cache\u2011Control** headers.  \n\n* The caller can pass explicit values for those headers (`mimetype`, `as_attachment`/`download_name`, `etag`, `last_modified`, `max_age`). If they are omitted Flask derives them from the file path.  \n* The `max_age` value that controls the `Cache\u2011Control: public, max\u2011age=\u2026` header is taken from the application\u2019s `SEND_FILE_MAX_AGE_DEFAULT` setting via `app.get_send_file_max_age`. When the config value is `None` (the default) Flask does **not** set a timed cache; instead it relies on conditional requests (`ETag`/`Last\u2011Modified`) so the browser can cache based on validation.  \n\n**Key points from the code**\n\n* `send_file` signature shows the header\u2011related arguments and that they are used to build the response\u30102\u2020src/flask/helpers.py:417-434\u3011.  \n* The docstring explains the purpose of each argument, including that `max_age` controls the `Cache\u2011Control` header and that `conditional` enables range/validation handling\u30101\u2020src/flask/helpers.py:450-464\u3011.  \n* The default `max_age` is obtained from `app.get_send_file_max_age`, which reads the config key `SEND_FILE_MAX_AGE_DEFAULT`. If that config is `None`, the method returns `None`, causing Flask to use conditional caching instead of a timed cache\u30103\u2020src/flask/app.py:363-384\u3011 (the same logic also appears in the blueprint class\u30104\u2020src/flask/blueprints.py:55-76\u3011).  \n\nThus, a file is sent with the correct MIME type, optional attachment disposition, and caching behavior that is either a timed `Cache\u2011Control` header (when `max_age` is set) or conditional validation headers (`ETag`, `Last\u2011Modified`) when the default `None` is used.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|fl-07": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "fl-07",
+      "question": "How does flash messaging keep messages for the next request?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 346,
+          "end_line": 357,
+          "name": "flash"
+        },
+        {
+          "file": "tests/test_signals.py",
+          "start_line": 139,
+          "end_line": 160,
+          "name": "test_flash_signal"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 326,
+          "end_line": 345,
+          "name": "flash"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 360,
+          "end_line": 375,
+          "name": "get_flashed_messages"
+        },
+        {
+          "file": "tests/test_signals.py",
+          "start_line": 50,
+          "end_line": 79,
+          "name": "test_request_signals"
+        }
+      ],
+      "answer": "**Answer**\n\n`flash` stores the message in the user\u2019s session under the special key `\"_flashes\"`.  \nBecause the session data is persisted (via a signed cookie or server\u2011side store) it survives the current response and is available on the following request. When the next request calls `get_flashed_messages`, the list stored under `\"_flashes\"` is read and then cleared, delivering the message exactly once.\n\n**How it works**\n\n1. **Add to session** \u2013 `flash` retrieves the current list (or an empty one) from `session[\"_flashes\"]`, appends a `(category, message)` tuple, and writes the list back to the session\u30101\u2020src/flask/helpers.py:346-357\u3011.  \n2. **Session persistence** \u2013 The Flask session is saved at the end of the response, so the `_flashes` entry is sent to the client (or stored server\u2011side) and will be loaded on the next request.  \n3. **Consume later** \u2013 `get_flashed_messages` (not shown fully here) reads that list from the session and removes it, ensuring the message is shown only once\u30104\u2020src/flask/helpers.py:360-375\u3011.  \n4. **Signal confirmation** \u2013 The test `test_flash_signal` flashes a message, redirects, and verifies that the `message_flashed` signal fires, confirming the message was queued for the next request\u30102\u2020tests/test_signals.py:139-160\u3011.  \n\nThus, flash messaging \u201ckeeps\u201d messages for the next request by persisting them in the session between requests.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|fl-08": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "fl-08",
+      "question": "Where is the serializer that signs the session cookie created?",
+      "gold_in_top5": false,
+      "retrieved": [
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 284,
+          "end_line": 302,
+          "name": "SecureCookieSessionInterface"
+        },
+        {
+          "file": "src/flask/json/tag.py",
+          "start_line": 5,
+          "end_line": 8,
+          "name": "module_level@5"
+        },
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 273,
+          "end_line": 273,
+          "name": "module_level@273"
+        },
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 323,
+          "end_line": 335,
+          "name": "open_session"
+        },
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 57,
+          "end_line": 76,
+          "name": "SecureCookieSession"
+        }
+      ],
+      "answer": "**The serializer is created in `src/flask/sessions.py` when the module defines `session_json_serializer`.**  \n\n```python\nsession_json_serializer = TaggedJSONSerializer()\n```\n`SecureCookieSessionInterface` then uses this object as its `serializer` attribute:\n\n```python\nserializer = session_json_serializer\n```\nSo the serializer that ultimately signs (and later verifies) the session cookie is instantiated as a `TaggedJSONSerializer` in `src/flask/sessions.py:273` and referenced by the `SecureCookieSessionInterface` class (`src/flask/sessions.py:284\u2011302`).  \n\n*The `TaggedJSONSerializer` provides the compact JSON\u2011based payload serialization that the signing serializer (built with\u202fitsdangerous) later signs.*  \n\n**Sources**  \n- Creation of the serializer: `src/flask/sessions.py:273`\u30103\u3011  \n- Assignment to the session interface: `src/flask/sessions.py:284\u2011302`\u30101\u3011",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|fl-09": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "fl-09",
+      "question": "How does the app load configuration from a file named in an environment variable?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/config.py",
+          "start_line": 96,
+          "end_line": 113,
+          "name": "Config"
+        },
+        {
+          "file": "src/flask/config.py",
+          "start_line": 71,
+          "end_line": 95,
+          "name": "Config"
+        },
+        {
+          "file": "src/flask/config.py",
+          "start_line": 102,
+          "end_line": 123,
+          "name": "from_envvar"
+        },
+        {
+          "file": "src/flask/testing.py",
+          "start_line": 27,
+          "end_line": 39,
+          "name": "EnvironBuilder"
+        },
+        {
+          "file": "src/flask/config.py",
+          "start_line": 234,
+          "end_line": 257,
+          "name": "Config"
+        }
+      ],
+      "answer": "**Answer**\n\nThe Flask application loads configuration from a file whose path is stored in an environment variable by calling `app.config.from_envvar('<VAR_NAME>')`.  \n\n1. `from_envvar` reads the variable\u2019s value with `os.environ.get(variable_name)`\u30103\u2020L102-L106\u3011.  \n2. If the variable is missing and `silent` is **False**, it raises a `RuntimeError` explaining that the variable must be set\u30103\u2020L108-L113\u3011.  \n3. When the variable is present, the method delegates to `from_pyfile` (the docstring describes it as a shortcut for `app.config.from_pyfile(os.environ['YOURAPPLICATION_SETTINGS'])`)\u30101\u2020L96-L103\u3011, which actually parses the file and populates the config object.\n\nThus, the app obtains the file path from the environment variable, validates its presence, and then loads the configuration from that file.",
+      "error": null
+    },
+    "all-MiniLM-L6-v2|fl-10": {
+      "model": "all-MiniLM-L6-v2",
+      "query_id": "fl-10",
+      "question": "How does the flask command find the application object inside an imported module when no app name is given?",
+      "gold_in_top5": false,
+      "retrieved": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 127,
+          "end_line": 146,
+          "name": "Flask"
+        },
+        {
+          "file": "src/flask/sansio/app.py",
+          "start_line": 79,
+          "end_line": 98,
+          "name": "App"
+        },
+        {
+          "file": "src/flask/cli.py",
+          "start_line": 241,
+          "end_line": 260,
+          "name": "locate_app"
+        },
+        {
+          "file": "src/flask/cli.py",
+          "start_line": 196,
+          "end_line": 197,
+          "name": "find_app_by_string"
+        },
+        {
+          "file": "src/flask/cli.py",
+          "start_line": 261,
+          "end_line": 264,
+          "name": "locate_app"
+        }
+      ],
+      "answer": "**Answer**\n\nWhen the `flask` command is run without an explicit app name, it imports the target module and then asks Flask to *guess* which object is the application by calling `find_best_app(module)`\u202f\u2014\u202fthe \u201cbest\u201d `Flask` instance found in that module\u2019s globals\u202f\u30103\u2020L241-L260\u3011\u30105\u2020L261-L264\u3011.\n\n**How it works**\n\n1. `locate_app(module_name, app_name, \u2026)` first tries to import the module (`__import__(module_name)`).  \n2. After a successful import it retrieves the loaded module from `sys.modules`.  \n3. If `app_name` is `None` (i.e., no app name was supplied on the command line), it delegates to `find_best_app(module)`; otherwise it looks up the object by the given string (`find_app_by_string`).  \n\n`find_best_app` (not shown in the snippets) scans the module\u2019s attributes for a `Flask` instance and returns the first one that appears to be the application object. Thus, the command can locate the app automatically even when the user does not specify its name.",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|req-01": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "req-01",
+      "question": "How does a session prepare and send a request while merging in its own default settings?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 514,
+          "end_line": 541,
+          "name": "Session"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 511,
+          "end_line": 534,
+          "name": "prepare_request"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 76,
+          "end_line": 98,
+          "name": "merge_setting"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 624,
+          "end_line": 653,
+          "name": "request"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 542,
+          "end_line": 566,
+          "name": "Session"
+        }
+      ],
+      "answer": "**Answer**\n\nA `Session` builds a `Request` that already contains the session\u2019s default values, prepares it into a `PreparedRequest`, adds any environment\u2011derived settings, and finally sends it.\n\n**How it works**\n\n1. **Build the `Request` with session defaults**  \n   In `Session.request` the arguments supplied by the caller are combined with the session\u2019s own defaults (`self.headers`, `self.params`, `self.auth`, etc.) by calling `merge_setting` (for dict\u2011like settings) and `merge_cookies` (for cookies). The resulting `Request` object already carries the merged values\u30105\u2020L76-L98\u3011.\n\n2. **Prepare the request**  \n   `Session.prepare_request` receives that `Request`. It copies the URL and method, normalises the cookie object, and merges the request cookies with the session\u2019s cookie jar (`self.cookies`) using `merge_cookies`\u30102\u2020L511-L534\u3011. It also decides on authentication: if `trust_env` is true and no explicit auth is set, it pulls credentials from the netrc file (`get_netrc_auth`)\u30101\u2020L514-L523\u3011. Then a `PreparedRequest` is created and populated via `p.prepare(...)` (the rest of the call is omitted in the snippet).\n\n3. **Add environment settings**  \n   Back in `Session.request`, after `prepare_request` returns the `PreparedRequest`, the session calls `merge_environment_settings` to inject proxy, stream, verify and certificate options that come from the environment (e.g., `HTTP_PROXY`)\u30104\u2020L624-L639\u3011.\n\n4. **Send the request**  \n   The session builds a `send_kwargs` dictionary with the user\u2011provided `timeout` and `allow_redirects`, updates it with the environment settings, and finally calls `self.send(prep, **send_kwargs)` to perform the HTTP transaction\u30104\u2020L640-L652\u3011.\n\nThus, a session prepares and sends a request by first merging the caller\u2019s arguments with its own defaults, then preparing a `PreparedRequest` (including cookie and auth merging), adding any environment\u2011derived settings, and finally delegating to `send`.",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|req-02": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "req-02",
+      "question": "Where is the chain of HTTP redirects followed, including changing the method and dropping headers?",
+      "gold_in_top5": false,
+      "retrieved": [
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 370,
+          "end_line": 392,
+          "name": "rebuild_method"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 366,
+          "end_line": 388,
+          "name": "SessionRedirectMixin"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 127,
+          "end_line": 144,
+          "name": "SessionRedirectMixin"
+        },
+        {
+          "file": "tests/test_requests.py",
+          "start_line": 284,
+          "end_line": 299,
+          "name": "TestRequests"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 878,
+          "end_line": 898,
+          "name": "Response"
+        }
+      ],
+      "answer": "**Where the redirect chain is processed**\n\nThe redirect handling lives in the **`SessionRedirectMixin`** class in\u202f`src/requests/sessions.py`.\n\n* **Finding the next URL** \u2013 `SessionRedirectMixin.get_redirect_target` inspects a `Response` and, when `resp.is_redirect` is true, returns the value of the *Location* header\u202f\u30103\u2020src/requests/sessions.py:127-144\u3011. This is the entry point for each step of the chain.\n\n* **Changing the HTTP method** \u2013 `SessionRedirectMixin.rebuild_method` is called for every redirect response. It rewrites the request\u2019s `method` according to RFC\u202f7231 and browser\u2011compatible rules (e.g., 302\u202f\u2192\u202fGET, 303\u202f\u2192\u202fGET, 301\u202fPOST\u202f\u2192\u202fGET)\u202f\u30101\u2020src/requests/sessions.py:370-392\u3011.\n\n* **Dropping/adjusting headers** \u2013 the same mix\u2011in (in code not shown here) removes hop\u2011by\u2011hop headers (e.g., `Authorization`, `Cookie`) before issuing the next request; this logic is invoked from the redirect\u2011resolution loop that calls `rebuild_method`.\n\n* **The redirect loop** \u2013 the actual iteration over responses is performed by `Session.resolve_redirects`, which repeatedly calls `get_redirect_target`, builds a new `PreparedRequest`, runs `rebuild_method`, strips the appropriate headers, and sends the next request until no further redirect is found. Although the `resolve_redirects` method itself isn\u2019t included in the snippets, it is the place where the chain is followed, using the two helpers above.\n\nSo, the chain of HTTP redirects\u2014including the method changes and header stripping\u2014is orchestrated in `src/requests/sessions.py` inside the `SessionRedirectMixin` (via `get_redirect_target` and `rebuild_method`) and driven by `Session.resolve_redirects`.",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|req-03": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "req-03",
+      "question": "How are cookies from a server response saved into a cookie jar?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/cookies.py",
+          "start_line": 135,
+          "end_line": 150,
+          "name": "extract_cookies_to_jar"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 700,
+          "end_line": 719,
+          "name": "PreparedRequest"
+        },
+        {
+          "file": "src/requests/cookies.py",
+          "start_line": 479,
+          "end_line": 491,
+          "name": "_copy_cookie_jar"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 699,
+          "end_line": 720,
+          "name": "prepare_cookies"
+        },
+        {
+          "file": "src/requests/cookies.py",
+          "start_line": 391,
+          "end_line": 412,
+          "name": "RequestsCookieJar"
+        }
+      ],
+      "answer": "**Answer**\n\nWhen a response is received, `requests` copies the raw HTTP headers into a mock response object and then asks the supplied `CookieJar` to extract the cookies from it.\n\n**How it works**\n\n1. `extract_cookies_to_jar` receives the target `jar`, the original `PreparedRequest`, and the `urllib3.HTTPResponse` (`response`).  \n2. It first checks that the response has an `_original_response` attribute (the underlying `httplib.HTTPResponse`). If not, it returns early.  \n3. It builds a `MockRequest` from the `PreparedRequest` and a `MockResponse` from `response._original_response.msg` \u2013 the `msg` is the `http.client.HTTPMessage` that holds the response headers.  \n4. Finally it calls `jar.extract_cookies(res, req)`, letting the `CookieJar` (or a `RequestsCookieJar` subclass) parse the *Set\u2011Cookie* headers and store the resulting `Cookie` objects in the jar.  \n\n```python\n# src/requests/cookies.py:135-150\nif not (hasattr(response, \"_original_response\") and response._original_response):\n    return\nreq = MockRequest(request)                     # mock request\nres = MockResponse(response._original_response.msg)  # mock response with headers\njar.extract_cookies(res, req)                 # store cookies in the jar\n```\n\nThus, cookies from a server response are saved into a cookie jar by converting the response\u2019s header message into a mock response and delegating the extraction to the jar\u2019s `extract_cookies` method.",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|req-04": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "req-04",
+      "question": "How is the Authorization header for HTTP basic authentication built?",
+      "gold_in_top5": false,
+      "retrieved": [
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 111,
+          "end_line": 113,
+          "name": "__call__"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 85,
+          "end_line": 107,
+          "name": "HTTPBasicAuth"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 108,
+          "end_line": 113,
+          "name": "HTTPBasicAuth"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 116,
+          "end_line": 121,
+          "name": "HTTPProxyAuth"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 157,
+          "end_line": 176,
+          "name": "build_digest_header"
+        }
+      ],
+      "answer": "**Answer**  \nWhen a request is sent with `HTTPBasicAuth`, the `__call__` method of the auth object inserts an **`Authorization`** header whose value is produced by the helper function `_basic_auth_str` using the supplied username and password:\n\n```python\nr.headers[\"Authorization\"] = _basic_auth_str(self.username, self.password)\n```\n\nThis occurs in the `HTTPBasicAuth.__call__` implementation (and similarly in `HTTPProxyAuth.__call__`, which sets a `Proxy-Authorization` header)\u30103\u2020src/requests/auth.py:108-113\u3011. The `HTTPBasicAuth` object stores the credentials passed at construction\u30102\u2020src/requests/auth.py:85-107\u3011, and each time the request is prepared the header is added with the result of `_basic_auth_str(username, password)`\u30101\u2020src/requests/auth.py:111-113\u3011.  \n\n**How it works**  \n1. An `HTTPBasicAuth` instance is created with a `username` and `password`.  \n2. When the request is about to be sent, the auth object is called (`auth(request)`).  \n3. Inside `__call__`, the function `_basic_auth_str` is invoked with those credentials.  \n4. The returned string (typically `\"Basic <base64\u2011encoded credentials>\"`) is assigned to the request\u2019s `Authorization` header.  \n\nThus, the header is built by delegating to `_basic_auth_str` with the stored username and password.",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|req-05": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "req-05",
+      "question": "Where is the digest authentication response computed from the server's challenge?",
+      "gold_in_top5": false,
+      "retrieved": [
+        {
+          "file": "tests/test_lowlevel.py",
+          "start_line": 152,
+          "end_line": 169,
+          "name": "digest_response_handler"
+        },
+        {
+          "file": "tests/test_lowlevel.py",
+          "start_line": 251,
+          "end_line": 270,
+          "name": "test_digestauth_only_on_4xx"
+        },
+        {
+          "file": "tests/test_lowlevel.py",
+          "start_line": 204,
+          "end_line": 221,
+          "name": "test_digestauth_401_only_sent_once"
+        },
+        {
+          "file": "tests/test_lowlevel.py",
+          "start_line": 208,
+          "end_line": 224,
+          "name": "digest_failed_response_handler"
+        },
+        {
+          "file": "tests/test_lowlevel.py",
+          "start_line": 139,
+          "end_line": 153,
+          "name": "test_digestauth_401_count_reset_on_redirect"
+        }
+      ],
+      "answer": "The snippets you provided only contain **test code** that checks the behavior of `requests.auth.HTTPDigestAuth`:\n\n* They set up a fake server, send a 401 challenge, and then assert that the client\u2019s subsequent request includes an `Authorization: Digest \u2026` header (`expected_digest`)\u30101\u2020L152-L166\u3011\u30103\u2020L204-L221\u3011.  \n* They also verify that the client does not resend credentials on redirects or after a second 401 challenge\u30104\u2020L208-L224\u3011.\n\nNone of the snippets show the implementation of `HTTPDigestAuth` itself, nor the place where the digest response is calculated from the server\u2019s `WWW\u2011Authenticate` challenge (nonce, realm, etc.). The actual computation lives in the `requests.auth` module, which is not included in the excerpts you shared.\n\n**Therefore, the provided code does not contain the location where the digest authentication response is computed.** To see that logic you would need to inspect the source of `requests.auth.HTTPDigestAuth` (e.g., `requests/auth.py`).",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|req-06": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "req-06",
+      "question": "Where are the TLS certificate and CA bundle settings applied to a connection?",
+      "gold_in_top5": false,
+      "retrieved": [
+        {
+          "file": "src/requests/adapters.py",
+          "start_line": 146,
+          "end_line": 151,
+          "name": "send"
+        },
+        {
+          "file": "tests/testserver/server.py",
+          "start_line": 164,
+          "end_line": 176,
+          "name": "TLSServer"
+        },
+        {
+          "file": "tests/testserver/server.py",
+          "start_line": 164,
+          "end_line": 169,
+          "name": "__init__"
+        },
+        {
+          "file": "src/requests/adapters.py",
+          "start_line": 652,
+          "end_line": 678,
+          "name": "send"
+        },
+        {
+          "file": "src/requests/adapters.py",
+          "start_line": 418,
+          "end_line": 428,
+          "name": "build_connection_pool_key_attributes"
+        }
+      ],
+      "answer": "**Answer**\n\nThe TLS certificate (`cert`) and CA\u2011bundle (`verify`) are applied when the `HTTPAdapter.send()` method builds the connection:\n\n1. **Connection creation** \u2013 `send()` forwards the `verify` and `cert` arguments to  \n   `self.get_connection_with_tls_context(...)`. That helper creates an `ssl.SSLContext` that is configured with the supplied CA bundle or client certificate.  \n\n2. **Verification step** \u2013 Right after the connection is obtained, `send()` calls  \n   `self.cert_verify(conn, request.url, verify, cert)`, which actually attaches the verification settings (CA bundle, client cert) to the live socket.  \n\n3. **Mapping of arguments to SSL options** \u2013 The method `build_connection_pool_key_attributes` (shown in snippet\u202f5) translates the `verify` value (False, a path to a file, or a directory) into the pool\u2011key fields `\"ca_certs\"` or `\"ca_cert_dir\"`, and translates `cert` into `\"cert_file\"` and optionally `\"key_file\"`.\n\nThus, the TLS certificate and CA\u2011bundle settings are applied in the `HTTPAdapter.send()` flow, specifically in `get_connection_with_tls_context` and `cert_verify`, with the argument\u2011to\u2011SSL\u2011option mapping defined in `build_connection_pool_key_attributes`.\n\n**Citations**\n\n- `send()` forwards `verify` and `cert` to `get_connection_with_tls_context` and then calls `cert_verify`\u202f\u30104\u2020src/requests/adapters.py:652-678\u3011  \n- The mapping of `verify` and `cert` to SSL parameters is documented in `build_connection_pool_key_attributes`\u202f\u30105\u2020src/requests/adapters.py:418-428\u3011",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|req-07": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "req-07",
+      "question": "How is a multipart file upload body encoded?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/models.py",
+          "start_line": 182,
+          "end_line": 198,
+          "name": "_encode_files"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 620,
+          "end_line": 645,
+          "name": "prepare_body"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 186,
+          "end_line": 203,
+          "name": "RequestEncodingMixin"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 616,
+          "end_line": 639,
+          "name": "PreparedRequest"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 249,
+          "end_line": 251,
+          "name": "_encode_files"
+        }
+      ],
+      "answer": "**Answer**  \nA multipart file\u2011upload body is built by converting the supplied form fields and files into a list of *request fields* and then passing that list to `encode_multipart_formdata`. That helper returns the raw **bytes** that make up the multipart payload together with the appropriate **`Content\u2011Type` header** (which includes the boundary string).\n\n**How the code does it**\n\n1. `PreparedRequest.prepare_body` detects that `files` is present and calls `_encode_files`\u202f\u200b(see snippet\u202f[2] / [4])\u200b.  \n2. `_encode_files` first normalises the data and files into key\u2011value pairs (`to_key_val_list`) and builds a list called `new_fields` that contains either `RequestField` objects or `(name, bytes)` tuples (snippet\u202f[3]).  \n3. After the list is assembled, `_encode_files` hands it to `encode_multipart_formdata` (snippet\u202f[5]):  \n\n   ```python\n   body, content_type = encode_multipart_formdata(new_fields)\n   ```\n\n4. `encode_multipart_formdata` (not shown here) creates the multipart/form\u2011data payload: it writes each field preceded by a boundary line, adds the appropriate `Content\u2011Disposition` and optional `Content\u2011Type` headers for each part, and finally appends the closing boundary. It returns the resulting **bytes** (`body`) and the full **`Content\u2011Type` header** (`multipart/form-data; boundary=\u2026`).  \n\nThus, the multipart upload body is encoded by `encode_multipart_formdata` using the list of fields prepared in `_encode_files`.",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|req-08": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "req-08",
+      "question": "How does requests decide whether a host should skip the proxy?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 831,
+          "end_line": 850,
+          "name": "should_bypass_proxies"
+        },
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 810,
+          "end_line": 830,
+          "name": "should_bypass_proxies"
+        },
+        {
+          "file": "tests/test_utils.py",
+          "start_line": 784,
+          "end_line": 793,
+          "name": "test_should_bypass_proxies_pass_only_hostname"
+        },
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 137,
+          "end_line": 146,
+          "name": "proxy_bypass"
+        },
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 851,
+          "end_line": 870,
+          "name": "should_bypass_proxies"
+        }
+      ],
+      "answer": "**Answer**\n\n`requests` decides to skip a proxy in two steps:\n\n1. **Explicit *no\u2011proxy* list** \u2013 If a `no_proxy` value (either passed to `should_bypass_proxies` or read from the environment) is present, the URL\u2019s hostname is compared against that list.  \n   * For IPv4 hosts it can match a plain IP, a CIDR network (`address_in_network`) or the exact string.  \n   * For other hosts it matches the hostname **exactly**, the hostname **with the port**, or any suffix after a leading dot (e.g. `example.com` matches `sub.example.com`). If any of these tests succeed, the function returns `True` \u2192 proxy is bypassed.  \n\n2. **System proxy\u2011bypass rules** \u2013 If the host is not covered by the `no_proxy` list, `requests` calls `proxy_bypass(hostname)`.  \n   * `proxy_bypass` first checks whether any proxy settings are defined in the environment (`getproxies_environment`).  \n   * If they are, it delegates to `proxy_bypass_environment`; otherwise it falls back to the OS registry (`proxy_bypass_registry`). The result of this call determines the final decision.  \n\nThe test suite confirms that `proxy_bypass` receives only the plain hostname (no credentials or port) before the system\u2011level check is performed.\n\n**How the code works**\n\n```python\ndef should_bypass_proxies(url, no_proxy):\n    # \u2026 get no_proxy from env if not supplied \u2026\n    parsed = urlparse(url)\n    hostname = parsed.hostname\n    if hostname is None:\n        return True                     # no host \u2192 bypass\n```\n*If a `no_proxy` list exists* the code builds an iterator of its entries and checks them:\n\n```python\nif is_ipv4_address(hostname):\n    for proxy_ip in no_proxy_hosts:\n        if is_valid_cidr(proxy_ip):\n            if address_in_network(hostname, proxy_ip):\n                return True\n        elif hostname == proxy_ip:\n            return True\nelse:\n    host_with_port = hostname\n    if parsed.port:\n        host_with_port += f\":{parsed.port}\"\n    for host in no_proxy_hosts:\n        host = host.lstrip(\".\")\n        if hostname == host or host_with_port == host:\n            return True\n        host = \".\" + host\n        if hostname.endswith(host) or host_with_port.endswith(host):\n            return True\n```\n*If none of those matches* it finally asks the system proxy logic:\n\n```python\nwith set_environ(\"no_proxy\", no_proxy_arg):\n    bypass = proxy_bypass(hostname)   # may raise TypeError / gaierror \u2192 False\nif bypass:\n    return True\nreturn False\n```\n\n`proxy_bypass` itself selects the appropriate backend:\n\n```python\ndef proxy_bypass(host):\n    if getproxies_environment():\n        return proxy_bypass_environment(host)\n    else:\n        return proxy_bypass_registry(host)\n```\n\nThus, a host skips the proxy when it appears in the `no_proxy` list (including CIDR/IP/port/suffix matches) **or** when the underlying OS/environment proxy\u2011bypass rules say it should.  \n\n**Sources**\n\n- Function header, env handling, URL parsing: `utils.py:810\u2011830`\u30102\u3011  \n- IPv4 and plain\u2011IP matching: `utils.py:831\u2011850`\u30101\u3011  \n- Host\u2011with\u2011port, suffix matching, final `proxy_bypass` call: `utils.py:851\u2011870`\u30105\u3011  \n- `proxy_bypass` implementation (environment vs registry): `utils.py:137\u2011146`\u30104\u3011  \n- Test confirming only hostname is passed to `proxy_bypass`: `tests/test_utils.py:784\u2011793`\u30103\u3011",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|req-09": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "req-09",
+      "question": "Which data structure lets headers be looked up regardless of letter case?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/structures.py",
+          "start_line": 36,
+          "end_line": 58,
+          "name": "CaseInsensitiveDict"
+        },
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 1087,
+          "end_line": 1095,
+          "name": "check_header_validity"
+        },
+        {
+          "file": "src/requests/structures.py",
+          "start_line": 20,
+          "end_line": 35,
+          "name": "CaseInsensitiveDict"
+        },
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 951,
+          "end_line": 962,
+          "name": "default_headers"
+        },
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 1098,
+          "end_line": 1116,
+          "name": "_validate_header_part"
+        }
+      ],
+      "answer": "**`CaseInsensitiveDict`** \u2013 a dict\u2011like object whose look\u2011ups ignore the case of the header name.\n\n- It is defined in `src/requests/structures.py` and implements the mapping protocol while storing keys case\u2011insensitively, so `cid['Accept']` and `cid['aCCEPT']` return the same value\u30103\u2020src/requests/structures.py:20-35\u3011.  \n- The docstring further explains that a header can be accessed regardless of how its name was stored, e.g., `headers['content-encoding']` returns the value of `'Content-Encoding'`\u30101\u2020src/requests/structures.py:36-58\u3011.",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|req-10": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "req-10",
+      "question": "Where is a failing HTTP status code turned into an exception?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/exceptions.py",
+          "start_line": 66,
+          "end_line": 67,
+          "name": "HTTPError"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 1144,
+          "end_line": 1164,
+          "name": "raise_for_status"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 1165,
+          "end_line": 1171,
+          "name": "raise_for_status"
+        },
+        {
+          "file": "src/requests/exceptions.py",
+          "start_line": 102,
+          "end_line": 103,
+          "name": "URLRequired"
+        },
+        {
+          "file": "src/requests/exceptions.py",
+          "start_line": 110,
+          "end_line": 111,
+          "name": "MissingSchema"
+        }
+      ],
+      "answer": "The conversion happens in **`src/requests/models.py`** inside the `Response.raise_for_status()` method.\n\n* The method builds an error message when the response\u2019s `status_code` is in the 4xx or 5xx range\u30102\u2020src/requests/models.py:1144-1164\u3011\u30103\u2020src/requests/models.py:1165-1171\u3011.  \n* If such a message is created, it raises an `HTTPError` (defined in `src/requests/exceptions.py`) with that message and the response attached\u30103\u2020src/requests/models.py:1165-1171\u3011.\n\nThus, a failing HTTP status code (\u2265400) is turned into an `HTTPError` exception by `Response.raise_for_status()`.",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|fl-01": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "fl-01",
+      "question": "What happens when a view raises an exception that no handler caught, and how is the 500 response produced?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 916,
+          "end_line": 932,
+          "name": "Flask"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 916,
+          "end_line": 932,
+          "name": "handle_exception"
+        },
+        {
+          "file": "src/flask/sansio/app.py",
+          "start_line": 878,
+          "end_line": 900,
+          "name": "App"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 871,
+          "end_line": 891,
+          "name": "Flask"
+        },
+        {
+          "file": "src/flask/sansio/app.py",
+          "start_line": 901,
+          "end_line": 930,
+          "name": "App"
+        }
+      ],
+      "answer": "**What happens**\n\n1. The view raises an exception.  \n2. Flask tries to locate a user\u2011registered error handler with `_find_error_handler`.  \n   *If no handler is found* (`handler is None`) the original exception is returned unchanged\u3010src/flask/app.py:871-891\u3011.  \n3. The framework then calls `handle_exception`.  \n   * `handle_exception` always turns the situation into a **500\u202fInternalServerError** response.  \n   * It first sends the `got_request_exception` signal, logs the original exception, and creates a `werkzeug.exceptions.InternalServerError`.  \n   * If `PROPAGATE_EXCEPTIONS` (e.g., debug mode) is `True`, the exception is re\u2011raised so the debugger can show it; otherwise the `InternalServerError` is returned.  \n   * If the application has registered a handler for `500` or `InternalServerError`, that handler is invoked, receiving the `InternalServerError` object (the original exception is available as `e.original_exception`).\u3010src/flask/app.py:916-932\u3011\n\n**How the 500 response is produced**\n\n- `handle_exception` constructs an `InternalServerError` object (a subclass of `HTTPException`).  \n- When Flask returns this object as the view result, Werkzeug converts it to an HTTP response with status code **500**.  \n- Any custom `500` error handler, if present, can replace the default response, but the status code remains 500.\n\nThus, an uncaught exception in a view is caught by Flask\u2019s internal error\u2011handling path, logged, optionally re\u2011raised in debug mode, and finally turned into a 500 response (or a user\u2011provided 500 handler\u2019s response).",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|fl-02": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "fl-02",
+      "question": "Where is the matched view function actually called with the URL arguments?",
+      "gold_in_top5": false,
+      "retrieved": [
+        {
+          "file": "src/flask/ctx.py",
+          "start_line": 405,
+          "end_line": 414,
+          "name": "match_request"
+        },
+        {
+          "file": "src/flask/wrappers.py",
+          "start_line": 146,
+          "end_line": 159,
+          "name": "endpoint"
+        },
+        {
+          "file": "src/flask/sansio/scaffold.py",
+          "start_line": 575,
+          "end_line": 592,
+          "name": "Scaffold"
+        },
+        {
+          "file": "src/flask/views.py",
+          "start_line": 44,
+          "end_line": 59,
+          "name": "View"
+        },
+        {
+          "file": "src/flask/ctx.py",
+          "start_line": 399,
+          "end_line": 418,
+          "name": "AppContext"
+        }
+      ],
+      "answer": "**Answer:**  \nThe provided snippets do not contain the place where Flask actually invokes the matched view function with the URL arguments.\n\n**Why the snippets aren\u2019t enough**\n\n* `match_request` (shown in `src/flask/ctx.py:405\u2011414` and `src/flask/ctx.py:399\u2011418`) only **stores** the matched `url_rule` and `view_args` on the request object; it never calls the view function itself\u30101\u2020L405-L414\u3011.  \n* The `endpoint` property simply returns the endpoint name stored on the rule\u30102\u2020L146-L155\u3011.  \n* The `url_value_preprocessor` description and the `View` class fragment discuss preprocessing and view configuration, but they do not perform the call\u30103\u2020L575-L592\u3011\u30104\u2020L44-L59\u3011.  \n* `push` calls `match_request` to perform routing, but again does not execute the view\u30105\u2020L410-L418\u3011.\n\nIn Flask, the actual call to the view function (passing the `view_args` dictionary as keyword arguments) happens later in the request\u2011handling flow, typically inside the `dispatch_request` method of the `Flask` application object. That code is not included in the snippets you received. Therefore, based on the given excerpts, we cannot point to the exact location where the view function is called.",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|fl-03": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "fl-03",
+      "question": "How is a view's return value, such as a string, dict or tuple, converted into a response object?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1267,
+          "end_line": 1293,
+          "name": "make_response"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1267,
+          "end_line": 1293,
+          "name": "Flask"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 174,
+          "end_line": 197,
+          "name": "make_response"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1313,
+          "end_line": 1338,
+          "name": "make_response"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1313,
+          "end_line": 1339,
+          "name": "Flask"
+        }
+      ],
+      "answer": "**Answer**\n\nWhen a view returns a value, Flask passes it to `Flask.make_response`. That method inspects the type of the return value and builds a proper `Response` object:\n\n* **`str`** \u2013 a `Response` is created whose body is the string encoded as UTF\u20118.  \n* **`bytes`** \u2013 a `Response` is created with the raw bytes as the body.  \n* **`dict` or `list`** \u2013 Flask converts the data to JSON and returns a JSON `Response`.  \n* **`generator` / iterator** \u2013 turned into a streaming response.  \n* **`tuple`** \u2013 the tuple is unpacked:  \n\n  * 3\u2011item tuple \u2192 `(rv, status, headers)`  \n  * 2\u2011item tuple \u2192 if the second element looks like headers (`Headers`, `dict`, `tuple`, `list`) it is treated as headers, otherwise as a status code.  \n\n  After unpacking, the remaining `rv` is processed again as above, and the extracted `status` and `headers` are applied to the final `Response`.\n\nThe conversion is triggered by the helper `flask.helpers.make_response`, which forwards the view\u2019s return value (or a tuple of arguments) to `current_app.make_response`\u30103\u2020src/flask/helpers.py:174-197\u3011. The core logic lives in `Flask.make_response`, where the allowed types are documented and the tuple\u2011unpacking logic is implemented\u30101\u2020src/flask/app.py:1267-1293\u3011\u30104\u2020src/flask/app.py:1313-1338\u3011.  \n\nThus, whatever the view returns\u2014string, dict, list, generator, or tuple\u2014is examined, possibly transformed (e.g., to JSON), and wrapped in a `Response` object with any status code or headers supplied.",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|fl-04": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "fl-04",
+      "question": "Where is the incoming URL matched to an endpoint and its arguments?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/wrappers.py",
+          "start_line": 146,
+          "end_line": 159,
+          "name": "endpoint"
+        },
+        {
+          "file": "src/flask/ctx.py",
+          "start_line": 405,
+          "end_line": 414,
+          "name": "match_request"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1145,
+          "end_line": 1167,
+          "name": "url_for"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1202,
+          "end_line": 1221,
+          "name": "url_for"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 200,
+          "end_line": 220,
+          "name": "url_for"
+        }
+      ],
+      "answer": "The URL is matched in the **request context** when `match_request` is called.\n\n* `flask.ctx.RequestContext.match_request` invokes the URL adapter\u2019s `match` method, which parses the incoming request URL, finds the corresponding `Rule`, and returns the rule together with the extracted arguments.  \n* The result is stored on the request object as `url_rule` and `view_args`:\n\n```python\ndef match_request(self) -> None:\n    try:\n        result = self.url_adapter.match(return_rule=True)\n    except HTTPException as e:\n        self._request.routing_exception = e\n    else:\n        self._request.url_rule, self._request.view_args = result\n```\n\n(see `src/flask/ctx.py:405\u2011414`)  \n\nLater, the `request.endpoint` property simply reads `self.url_rule.endpoint` (see `src/flask/wrappers.py:146\u2011159`), but the actual matching of the incoming URL to an endpoint and its arguments happens in `match_request`.",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|fl-05": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "fl-05",
+      "question": "How is a template file looked up by name and rendered with the given variables into a string?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 136,
+          "end_line": 148,
+          "name": "render_template"
+        },
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 151,
+          "end_line": 160,
+          "name": "render_template_string"
+        },
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 181,
+          "end_line": 197,
+          "name": "stream_template"
+        },
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 200,
+          "end_line": 212,
+          "name": "stream_template_string"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 304,
+          "end_line": 323,
+          "name": "get_template_attribute"
+        }
+      ],
+      "answer": "**Answer**\n\nA template is located through the Flask application\u2019s Jinja environment and then rendered to a string by the internal `_render` helper.\n\n**How it works**\n\n1. **Get the current application context** \u2013 `app_ctx._get_current_object()` returns the active `Flask` app context.  \n2. **Look up the template** \u2013 the Jinja environment attached to the app (`ctx.app.jinja_env`) calls `get_or_select_template(template_name_or_list)`. This method searches the loader for the given template name (or the first existing name in a list) and returns a `Template` object.  \n3. **Render with the supplied variables** \u2013 the private `_render` function is invoked with the context, the found `Template`, and the `context` mapping. `_render` calls the template\u2019s `render` method and returns the resulting string.\n\n```python\ndef render_template(template_name_or_list, **context):\n    ctx = app_ctx._get_current_object()\n    template = ctx.app.jinja_env.get_or_select_template(template_name_or_list)\n    return _render(ctx, template, context)   # returns a str\n```\n\nThus, a template file is looked up by name via `jinja_env.get_or_select_template` and rendered with the provided variables into a string by `_render` (which ultimately calls the Jinja `Template.render`).  \n\n*Source: `src/flask/templating.py:136-148`*",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|fl-06": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "fl-06",
+      "question": "How is a file sent to the client with the right headers and caching?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 465,
+          "end_line": 486,
+          "name": "send_file"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 417,
+          "end_line": 434,
+          "name": "send_file"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 450,
+          "end_line": 464,
+          "name": "send_file"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 357,
+          "end_line": 375,
+          "name": "Flask"
+        },
+        {
+          "file": "src/flask/blueprints.py",
+          "start_line": 55,
+          "end_line": 76,
+          "name": "get_send_file_max_age"
+        }
+      ],
+      "answer": "**Answer**\n\n`flask.helpers.send_file` builds a `Response` that includes all the headers needed for proper delivery and caching:\n\n* **MIME type** \u2013 taken from the `mimetype` argument or guessed from the filename.  \n* **Content\u2011Disposition** \u2013 if `as_attachment=True` the header is set to `attachment; filename=\u2026`; otherwise it is `inline` (the default). The filename comes from `download_name` or the original file name.  \n* **Cache\u2011Control / Expires** \u2013 controlled by the `max_age` argument. When a value is supplied Flask adds `Cache\u2011Control: public, max\u2011age=<seconds>`; if `max_age` is `None` the response is marked `no\u2011cache` and conditional requests are used instead. The default `max_age` is obtained from the app\u2019s `get_send_file_max_age` method, which reads the config key `SEND_FILE_MAX_AGE_DEFAULT` (default `None`).\u30104\u2020L357-L375\u3011\u30105\u2020L55-L71\u3011  \n* **ETag** \u2013 generated automatically when `etag=True` (or a custom string when `etag='\u2026'`). This requires a real file path.  \n* **Last\u2011Modified** \u2013 taken from the `last_modified` argument or inferred from the file\u2019s timestamp.  \n\nAll of these options are exposed as parameters of `send_file`\u30102\u2020L417-L434\u3011\u30103\u2020L450-L464\u3011, and the function enables conditional and range responses by default (`conditional=True`). Thus a file is sent with the correct `Content\u2011Type`, `Content\u2011Disposition`, caching (`Cache\u2011Control`/`ETag`/`Last\u2011Modified`), and conditional handling based on the arguments and the app\u2019s default cache age.",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|fl-07": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "fl-07",
+      "question": "How does flash messaging keep messages for the next request?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 326,
+          "end_line": 345,
+          "name": "flash"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 346,
+          "end_line": 357,
+          "name": "flash"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 360,
+          "end_line": 375,
+          "name": "get_flashed_messages"
+        },
+        {
+          "file": "tests/test_signals.py",
+          "start_line": 139,
+          "end_line": 160,
+          "name": "test_flash_signal"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 376,
+          "end_line": 399,
+          "name": "get_flashed_messages"
+        }
+      ],
+      "answer": "**Answer**  \n`flash` stores the message in the user\u2019s session under the key `\"_flashes\"`.  \nWhen the next request runs, `get_flashed_messages` reads that key, removes it from the session (so the message is shown only once), and caches the list in the request\u2011local application context (`app_ctx._flashes`). This session\u2011based storage is what lets a flash survive the redirect and be available only for the following request.\n\n**How it works**\n\n1. **Saving the message** \u2013 `flash` retrieves the current list (or an empty one) from `session[\"_flashes\"]`, appends the `(category, message)` tuple, and writes the list back to the session.  \n   ```python\n   flashes = session.get(\"_flashes\", [])\n   flashes.append((category, message))\n   session[\"_flashes\"] = flashes\n   ```  \n   (src/flask/helpers.py:346\u2011354)\u30102\u3011\n\n2. **Retrieving the message** \u2013 On the next request, `get_flashed_messages` first checks a request\u2011local cache (`app_ctx._flashes`). If it\u2019s empty, it pops the `\"_flashes\"` entry from the session, storing the list in the cache so subsequent calls in the same request return the same data.  \n   ```python\n   flashes = app_ctx._flashes\n   if flashes is None:\n       flashes = session.pop(\"_flashes\") if \"_flashes\" in session else []\n       app_ctx._flashes = flashes\n   ```  \n   (src/flask/helpers.py:376\u2011384)\u30105\u3011\n\nThus the message lives in the session between the two requests, and `get_flashed_messages` clears it after the first access, ensuring it is shown only once.",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|fl-08": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "fl-08",
+      "question": "Where is the serializer that signs the session cookie created?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 284,
+          "end_line": 302,
+          "name": "SecureCookieSessionInterface"
+        },
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 303,
+          "end_line": 326,
+          "name": "SecureCookieSessionInterface"
+        },
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 361,
+          "end_line": 385,
+          "name": "save_session"
+        },
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 57,
+          "end_line": 76,
+          "name": "SecureCookieSession"
+        },
+        {
+          "file": "src/flask/json/tag.py",
+          "start_line": 5,
+          "end_line": 8,
+          "name": "module_level@5"
+        }
+      ],
+      "answer": "**The signing serializer is built in `SecureCookieSessionInterface.get_signing_serializer`.**  \n\n```python\ndef get_signing_serializer(self, app: Flask) -> URLSafeTimedSerializer | None:\n    \u2026\n    return URLSafeTimedSerializer(\n        keys,\n        salt=self.salt,\n        serializer=self.serializer,\n        signer_kwargs={ \u2026 },\n    )\n```\n\n`get_signing_serializer` (src/flask/sessions.py:303\u2011326) creates a **`URLSafeTimedSerializer`** that:\n\n* receives the secret key(s) from the app,\n* uses the interface\u2019s `salt` (`\"cookie-session\"`),\n* uses the `serializer` attribute (`session_json_serializer`, defined on the class at src/flask/sessions.py:284\u2011302),\n* and passes the `key_derivation` and `digest_method` for signing.\n\nThus, the serializer that signs the session cookie is instantiated in this method of `SecureCookieSessionInterface`. The class also declares the default payload serializer (`session_json_serializer`) in the class body (src/flask/sessions.py:284\u2011302).",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|fl-09": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "fl-09",
+      "question": "How does the app load configuration from a file named in an environment variable?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/config.py",
+          "start_line": 102,
+          "end_line": 123,
+          "name": "from_envvar"
+        },
+        {
+          "file": "src/flask/config.py",
+          "start_line": 96,
+          "end_line": 113,
+          "name": "Config"
+        },
+        {
+          "file": "src/flask/config.py",
+          "start_line": 71,
+          "end_line": 95,
+          "name": "Config"
+        },
+        {
+          "file": "src/flask/config.py",
+          "start_line": 114,
+          "end_line": 136,
+          "name": "Config"
+        },
+        {
+          "file": "tests/test_config.py",
+          "start_line": 161,
+          "end_line": 171,
+          "name": "test_config_from_envvar_missing"
+        }
+      ],
+      "answer": "**Answer**\n\nThe Flask app loads configuration from a file whose path is stored in an environment variable by calling `app.config.from_envvar('<VAR_NAME>')`.  \n\n1. `from_envvar` reads the variable with `os.environ.get(variable_name)`.  \n2. If the variable is missing it either returns `False` (when `silent=True`) or raises a `RuntimeError` explaining that the variable is not set\u30101\u2020src/flask/config.py:102-111\u3011.  \n3. When the variable is present, the method forwards the obtained filename to `self.from_pyfile(rv, silent=silent)`, which actually reads the file and populates the config dictionary\u30104\u2020src/flask/config.py:114-119\u3011.  \n\nThus the flow is:\n\n```python\napp.config.from_envvar('YOURAPPLICATION_SETTINGS')\n# \u2192 look up os.environ['YOURAPPLICATION_SETTINGS']\n# \u2192 if found, call app.config.from_pyfile(path_to_file)\n# \u2192 config values from that file are loaded into app.config\n```\n\nThe documentation comment in the class also mentions this usage pattern\u30103\u2020src/flask/config.py:71-84\u3011.",
+      "error": null
+    },
+    "BAAI/bge-small-en-v1.5|fl-10": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "query_id": "fl-10",
+      "question": "How does the flask command find the application object inside an imported module when no app name is given?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/cli.py",
+          "start_line": 241,
+          "end_line": 260,
+          "name": "locate_app"
+        },
+        {
+          "file": "src/flask/cli.py",
+          "start_line": 120,
+          "end_line": 140,
+          "name": "find_app_by_string"
+        },
+        {
+          "file": "src/flask/cli.py",
+          "start_line": 235,
+          "end_line": 238,
+          "name": "locate_app"
+        },
+        {
+          "file": "src/flask/cli.py",
+          "start_line": 165,
+          "end_line": 195,
+          "name": "find_app_by_string"
+        },
+        {
+          "file": "src/flask/cli.py",
+          "start_line": 41,
+          "end_line": 65,
+          "name": "find_best_app"
+        }
+      ],
+      "answer": "**Answer**\n\nWhen the `flask` command is run with only a module name (e.g., `flask run -m myapp`), the CLI first imports the module and then, because no explicit app name was supplied, it calls **`find_best_app`** to locate a Flask instance inside that module.\n\n**How it works**\n\n1. **Import the module** \u2013 `locate_app` imports the given module name and retrieves the loaded module object from `sys.modules`\u3010src/flask/cli.py:241-260\u3011.  \n2. **No app name \u2192 search automatically** \u2013 If `app_name` is `None`, `locate_app` (not shown in the excerpt but follows the import) delegates to `find_best_app`.  \n3. **`find_best_app` strategy**\u3010src/flask/cli.py:41-65\u3011  \n   * Looks for the most common variable names: `app` or `application`. If either attribute is a `Flask` instance, it is returned.  \n   * If those names are absent, it scans the module\u2019s dictionary for **any** object that is a `Flask` instance.  \n   * If exactly one such object exists, it is returned.  \n   * If multiple Flask instances are found, it raises `NoAppException` and asks the user to specify the desired one with the `module:name` syntax.\n\nThus, without an explicit app name, the `flask` command discovers the application by importing the module and then applying the heuristic in `find_best_app` to return the sole (or convention\u2011named) `Flask` object.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|req-01": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "req-01",
+      "question": "How does a session prepare and send a request while merging in its own default settings?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 511,
+          "end_line": 534,
+          "name": "prepare_request"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 809,
+          "end_line": 839,
+          "name": "Session"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 760,
+          "end_line": 779,
+          "name": "Session"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 76,
+          "end_line": 98,
+          "name": "merge_setting"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 542,
+          "end_line": 566,
+          "name": "Session"
+        }
+      ],
+      "answer": "**Answer**\n\nA `Session` builds a\u202f`PreparedRequest` from the user\u2011supplied `Request` and then sends it, always overlaying the session\u2019s own defaults (headers, params, auth, cookies, etc.) on top of the request\u2019s values.\n\n**How it works**\n\n1. **Start with a `Request` object** \u2013 `Session.request()` receives the high\u2011level arguments, creates a `Request`, and then calls `prepare_request(request)`.\n\n2. **Bootstrap the cookie jar** \u2013 `prepare_request` turns any plain\u2011dict cookies into a `CookieJar` (`cookiejar_from_dict`) and then merges them with the session\u2019s cookie jar (`self.cookies`) via `merge_cookies`\u202f\u30101\u2020L9-L20\u3011.\n\n3. **Merge other settings** \u2013 When constructing the `PreparedRequest`, the session calls `merge_setting` for each dictionary\u2011like option (headers, params, auth).  \n   * `merge_setting` returns the request\u2019s value if the session\u2019s is `None`, the session\u2019s value if the request\u2019s is `None`, and otherwise merges the two dictionaries (request overrides session)\u202f\u30104\u2020L9-L23\u3011.  \n   * The merged values are passed to the `PreparedRequest` constructor:  \n     ```python\n     headers=merge_setting(request.headers, self.headers, dict_class=CaseInsensitiveDict),\n     params=merge_setting(request.params, self.params),\n     auth=merge_setting(auth, self.auth),\n     cookies=merged_cookies,\n     hooks=merge_hooks(request.hooks, self.hooks),\n     ```  \n     (see snippet\u202f5\u2020L542-L566).\n\n4. **Set up environment defaults before sending** \u2013 Back in `Session.request`, the method ensures the session\u2019s defaults for `verify`, `cert`, and `proxies` are present (`kwargs.setdefault(...)` and `resolve_proxies`)\u202f\u30103\u2020L760-L770\u3011.\n\n5. **Validate the object** \u2013 It raises an error if a raw `Request` is passed (only `PreparedRequest` may be sent) and asserts the object is prepared\u202f\u30103\u2020L771-L777\u3011.\n\n6. **Choose an adapter and send** \u2013 The session picks the appropriate transport adapter with `self.get_adapter(url=request.url)` and then calls `adapter.send(prep, **merged_env_settings)` (the merge of environment settings is performed by `merge_environment_settings`, defined later in the file)\u202f\u30103\u2020L784-L788\u3011.\n\n7. **Handle redirects and streaming** \u2013 After the adapter returns a `Response`, the session may insert redirect history, resolve the next request for manual redirects, and eagerly read the content if `stream=False`\u202f\u30102\u2020L809-L822\u3011.\n\nIn short, the session **prepares** a request by merging the request\u2019s explicit options with the session\u2019s defaults (using `merge_setting` and `merge_cookies`), then **sends** it after applying environment defaults, selecting an adapter, and handling redirects/streaming. This ensures every request automatically inherits the session\u2019s configuration unless the request explicitly overrides it.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|req-02": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "req-02",
+      "question": "Where is the chain of HTTP redirects followed, including changing the method and dropping headers?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "tests/test_requests.py",
+          "start_line": 352,
+          "end_line": 358,
+          "name": "test_transfer_enc_removal_on_redirect"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 268,
+          "end_line": 271,
+          "name": "handle_redirect"
+        },
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 209,
+          "end_line": 228,
+          "name": "resolve_redirects"
+        },
+        {
+          "file": "tests/test_requests.py",
+          "start_line": 352,
+          "end_line": 368,
+          "name": "TestRequests"
+        },
+        {
+          "file": "tests/test_requests.py",
+          "start_line": 284,
+          "end_line": 290,
+          "name": "test_http_301_doesnt_change_head_to_get"
+        }
+      ],
+      "answer": "**Answer**\n\nThe redirect chain is processed inside the `Session.resolve_redirects` generator in **`src/requests/sessions.py`**\u202f(see the fragment that iterates over each response, builds the history list, consumes the body, checks the redirect limit, closes the connection and rewrites scheme\u2011relative URLs)\u30103\u2020src/requests/sessions.py:209-228\u3011.  \n\nThe tests in **`tests/test_requests.py`** verify that, after a redirect is resolved, the new request has its body cleared and a set of \u201cpurged\u201d headers removed\u30101\u2020tests/test_requests.py:352-358\u3011\u30104\u2020tests/test_requests.py:352-368\u3011, and that a 301 redirect does **not** change a `HEAD` request into a `GET`\u30105\u2020tests/test_requests.py:284-290\u3011.\n\n**What the snippets do not show**\n\nThe actual code that:\n\n* changes the HTTP method when a redirect requires it (e.g., turning a `POST` into a `GET` for a 302/303 response), and  \n* drops or rewrites specific headers for the redirected request  \n\nis not included in the provided excerpts. Those details live elsewhere in the `Session` implementation (e.g., in the part of `resolve_redirects` that builds the new `PreparedRequest`), but they are not present in the snippets you received. Consequently, we can point you to the redirect\u2011handling entry point (`Session.resolve_redirects`) but cannot show the exact lines where the method is altered or headers are stripped.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|req-03": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "req-03",
+      "question": "How are cookies from a server response saved into a cookie jar?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/sessions.py",
+          "start_line": 797,
+          "end_line": 820,
+          "name": "send"
+        },
+        {
+          "file": "src/requests/cookies.py",
+          "start_line": 434,
+          "end_line": 456,
+          "name": "RequestsCookieJar"
+        },
+        {
+          "file": "src/requests/cookies.py",
+          "start_line": 135,
+          "end_line": 150,
+          "name": "extract_cookies_to_jar"
+        },
+        {
+          "file": "src/requests/cookies.py",
+          "start_line": 237,
+          "end_line": 262,
+          "name": "RequestsCookieJar"
+        },
+        {
+          "file": "tests/test_requests.py",
+          "start_line": 431,
+          "end_line": 440,
+          "name": "test_generic_cookiejar_works"
+        }
+      ],
+      "answer": "**Answer**\n\nWhen a response is received, the session calls `extract_cookies_to_jar`, passing its cookie jar, the original `PreparedRequest`, and the raw `urllib3.HTTPResponse`.  \n`extract_cookies_to_jar` builds mock request/response objects that expose the HTTP headers, then delegates to the jar\u2019s `extract_cookies` method, which parses the *Set\u2011Cookie* headers and stores the resulting `Cookie` objects in the jar.\n\n**How the code works**\n\n1. **Session triggers extraction** \u2013 after a request finishes, `Session.send` (or the redirect handling code) runs:  \n\n   ```python\n   extract_cookies_to_jar(self.cookies, resp.request, resp.raw)\n   ```  \n\n   (and similarly for redirects)\u3010src/requests/sessions.py:797-820\u3011.\n\n2. **`extract_cookies_to_jar` implementation** \u2013 it first checks that the response has an `_original_response` (the underlying `httplib.HTTPResponse`). It then creates a `MockRequest` from the `PreparedRequest` and a `MockResponse` from the original response\u2019s header message, and finally calls the jar\u2019s `extract_cookies` method:  \n\n   ```python\n   req = MockRequest(request)\n   res = MockResponse(response._original_response.msg)\n   jar.extract_cookies(res, req)\n   ```  \n\n   \u3010src/requests/cookies.py:135-150\u3011.\n\n3. **Cookie jar stores cookies** \u2013 `RequestsCookieJar` inherits from `http.cookiejar.CookieJar`, whose `extract_cookies` parses *Set\u2011Cookie* headers and adds `Cookie` objects to the jar. The jar can then be used for subsequent requests.\n\nThus, cookies from a server response are saved into the session\u2019s cookie jar by the `extract_cookies_to_jar` helper, which wraps the response headers and invokes the jar\u2019s built\u2011in `extract_cookies` logic.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|req-04": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "req-04",
+      "question": "How is the Authorization header for HTTP basic authentication built?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 111,
+          "end_line": 113,
+          "name": "__call__"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 108,
+          "end_line": 113,
+          "name": "HTTPBasicAuth"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 52,
+          "end_line": 75,
+          "name": "_basic_auth_str"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 119,
+          "end_line": 121,
+          "name": "__call__"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 116,
+          "end_line": 121,
+          "name": "HTTPProxyAuth"
+        }
+      ],
+      "answer": "**Answer**\n\nThe `Authorization` header for HTTP Basic authentication is created by:\n\n1. Taking the supplied *username* and *password*.\n2. Converting each to **latin\u20111** encoded bytes (if they are `str`).  \n3. Joining the two byte strings with a colon (`b\":\"`), producing `b\"username:password\"`.\n4. Base\u201164\u2011encoding that byte sequence.  \n5. Converting the resulting bytes back to a native string and prefixing it with `\"Basic \"`.\n\nThe resulting string is stored in the request header `Authorization`.\n\n**How the code does it**\n\n- `HTTPBasicAuth.__call__` assigns the header using `_basic_auth_str(self.username, self.password)`\u30101\u2020src/requests/auth.py:111-113\u3011.  \n- `_basic_auth_str` performs the steps described above: it encodes the inputs, builds `b\":\".join((username, password))`, base\u201164\u2011encodes it, strips whitespace, converts to a native string, and prefixes with `\"Basic \"`\u30103\u2020src/requests/auth.py:52-75\u3011.  \n\nThus the header value ends up looking like:\n\n```text\nAuthorization: Basic <base64\u2011encoded\u2011\"username:password\">\n```",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|req-05": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "req-05",
+      "question": "Where is the digest authentication response computed from the server's challenge?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 244,
+          "end_line": 263,
+          "name": "build_digest_header"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 239,
+          "end_line": 254,
+          "name": "HTTPDigestAuth"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 216,
+          "end_line": 232,
+          "name": "build_digest_header"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 203,
+          "end_line": 226,
+          "name": "HTTPDigestAuth"
+        },
+        {
+          "file": "src/requests/auth.py",
+          "start_line": 233,
+          "end_line": 243,
+          "name": "build_digest_header"
+        }
+      ],
+      "answer": "**The response digest is calculated inside `build_digest_header` (the `HTTPDigestAuth` implementation) after the server\u2019s challenge values have been parsed.**  \n\n- The method first builds **HA1** and **HA2** from the username, password, realm, HTTP method and request\u2011uri (snippets\u202f[3]\u2011[4]).  \n- It then creates a **cnonce** and, if the algorithm is `MD5\u2011SESS`, updates HA1 (snippet\u202f[5]).  \n- Finally the response string **`respdig`** is produced with the helper `KD`:\n\n```python\nif not qop:\n    respdig = KD(HA1, f\"{nonce}:{HA2}\")                     # no qop\nelif qop == \"auth\" or \"auth\" in qop.split(\",\"):\n    noncebit = f\"{nonce}:{ncvalue}:{cnonce}:auth:{HA2}\"\n    respdig = KD(HA1, noncebit)                             # qop=auth\n```\n\nThese lines are shown in snippets\u202f[1] and\u202f[2] (the `noncebit`/`KD` calls) and snippet\u202f[5] (the `if not qop` branch).  \n\nThus, the digest authentication response is computed right after the challenge\u2019s `nonce`, `realm`, `qop`, etc., have been extracted, using the `KD` function that hashes the concatenation of HA1 and the appropriate nonce\u2011related string.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|req-06": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "req-06",
+      "question": "Where are the TLS certificate and CA bundle settings applied to a connection?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 81,
+          "end_line": 82,
+          "name": "module_level@81"
+        },
+        {
+          "file": "src/requests/adapters.py",
+          "start_line": 325,
+          "end_line": 349,
+          "name": "cert_verify"
+        },
+        {
+          "file": "src/requests/adapters.py",
+          "start_line": 340,
+          "end_line": 361,
+          "name": "HTTPAdapter"
+        },
+        {
+          "file": "src/requests/certs.py",
+          "start_line": 7,
+          "end_line": 8,
+          "name": "module_level@7"
+        },
+        {
+          "file": "src/requests/certs.py",
+          "start_line": 10,
+          "end_line": 13,
+          "name": "module_level@10"
+        }
+      ],
+      "answer": "**Answer**\n\nThe TLS settings are applied inside the `HTTPAdapter` implementation in **`src/requests/adapters.py`**:\n\n* **CA bundle / verification mode** \u2013 When the `verify` argument is processed, the adapter picks a CA bundle path (either the user\u2011supplied `verify` value or the default one from `requests.utils.DEFAULT_CA_BUNDLE_PATH`). It then sets the connection\u2019s attributes:\n\n  ```python\n  conn.cert_reqs = \"CERT_REQUIRED\"\n  conn.ca_certs = cert_loc          # file path\n  # or\n  conn.ca_cert_dir = cert_loc       # directory\n  ```\n\n  If verification is disabled it clears those fields (`CERT_NONE`).  \n  This logic is in the `cert_verify` block of `HTTPAdapter`\u3010src/requests/adapters.py:325-349\u3011.\n\n* **Client TLS certificate** \u2013 After the CA handling, if a `cert` argument is supplied the adapter assigns the certificate and optional key to the connection:\n\n  ```python\n  conn.cert_file = cert[0]   # or cert string\n  conn.key_file  = cert[1]   # optional\n  ```\n\n  This occurs right after the CA\u2011bundle code in the same adapter method\u3010src/requests/adapters.py:340-361\u3011.\n\n* **Default CA bundle path** \u2013 The fallback path comes from `requests.utils.DEFAULT_CA_BUNDLE_PATH`, which is defined as the location returned by `certifi.where()`\u3010src/requests/utils.py:81-82\u3011.\n\nSo, the TLS certificate and CA bundle settings are applied to the underlying connection object (`conn`) inside the `HTTPAdapter`\u2019s verification routine, using the default bundle from `requests.utils` when no explicit path is given.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|req-07": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "req-07",
+      "question": "How is a multipart file upload body encoded?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/models.py",
+          "start_line": 249,
+          "end_line": 251,
+          "name": "_encode_files"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 231,
+          "end_line": 251,
+          "name": "RequestEncodingMixin"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 182,
+          "end_line": 198,
+          "name": "_encode_files"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 186,
+          "end_line": 203,
+          "name": "RequestEncodingMixin"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 222,
+          "end_line": 248,
+          "name": "_encode_files"
+        }
+      ],
+      "answer": "**Answer**\n\nA multipart file upload body is built by:\n\n1. **Normalising the inputs** \u2013 the `files` (and any regular form fields) are turned into a list of `RequestField` objects.  \n   * For each entry the code extracts a filename, the file\u2011like object (or raw bytes), an optional content\u2011type and optional custom headers (`src/requests/models.py:222-248`).  \n   * If the value is a plain file\u2011like object, `guess_filename` is used to obtain a name (`src/requests/models.py:222-248`).\n\n2. **Reading the file data** \u2013 if the value has a `.read()` method its contents are read; otherwise the value itself is used as the payload (`src/requests/models.py:222-248`).\n\n3. **Creating the multipart parts** \u2013 a `RequestField` is instantiated with the name, data, filename and any extra headers, then `make_multipart` is called to set the part\u2019s `Content\u2011Disposition` and `Content\u2011Type` (`src/requests/models.py:222-248`).\n\n4. **Encoding the whole payload** \u2013 all `RequestField` objects are collected in `new_fields` and passed to `encode_multipart_formdata`, which assembles the final byte stream with boundary markers and returns both the body and the `Content\u2011Type` header that includes the boundary (`src/requests/models.py:249-251`).\n\nSo the multipart body is a **bytes object** produced by `encode_multipart_formdata`, containing each file (and any other fields) separated by MIME boundaries, and the accompanying `Content\u2011Type: multipart/form-data; boundary=\u2026` header.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|req-08": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "req-08",
+      "question": "How does requests decide whether a host should skip the proxy?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 137,
+          "end_line": 146,
+          "name": "proxy_bypass"
+        },
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 851,
+          "end_line": 870,
+          "name": "should_bypass_proxies"
+        },
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 137,
+          "end_line": 137,
+          "name": "module_level@137"
+        },
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 831,
+          "end_line": 850,
+          "name": "should_bypass_proxies"
+        },
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 810,
+          "end_line": 830,
+          "name": "should_bypass_proxies"
+        }
+      ],
+      "answer": "**Answer**\n\n`requests` decides to skip a proxy by:\n\n1. **Looking at the *no\u2011proxy* list** (the `no_proxy` environment variable or the argument passed to `should_bypass_proxies`).  \n   * It parses the URL, extracts the hostname (and port if present) and iterates over each entry in the `no_proxy` list.  \n   * For plain hostnames it matches the exact name, the name with a leading dot (sub\u2011domain match), or the name plus port.  \n   * For IPv4 addresses it also understands CIDR notation and checks whether the address falls inside the network.  \n   * If any of those checks succeed, the function returns `True` \u2192 the host is bypassed.  \n\n2. **If the host is not matched by the *no\u2011proxy* list**, `requests` falls back to the generic proxy\u2011bypass logic:  \n\n   ```python\n   bypass = proxy_bypass(hostname)   # called inside a temporary env where no_proxy is set\n   ```  \n\n   * `proxy_bypass` first checks whether proxy settings are obtained from the environment (`getproxies_environment()`).  \n   * If environment settings exist it delegates to `proxy_bypass_environment(host)`, otherwise it uses the Windows registry via `proxy_bypass_registry(host)`.  \n\n3. **The result of `proxy_bypass` (or the earlier no\u2011proxy match) determines the final answer** \u2013 `True` means \u201cskip the proxy\u201d, `False` means \u201cuse the proxy\u201d.\n\n**Key code excerpts**\n\n* `should_bypass_proxies` builds the `no_proxy` list and performs the hostname/IP matching, then calls `proxy_bypass`:\n\n  ```python\n  for host in no_proxy_hosts:\n      host = host.lstrip(\".\")\n      if hostname == host or host_with_port == host:\n          return True\n      host = \".\" + host\n      if hostname.endswith(host) or host_with_port.endswith(host):\n          return True\n  ...\n  bypass = proxy_bypass(hostname)\n  ```\n\n  (src/requests/utils.py:831\u2011850, 851\u2011870)\u30104\u2020L1-L22\u3011\u30102\u2020L1-L9\u3011\n\n* `proxy_bypass` chooses the source of proxy settings (environment vs. registry):\n\n  ```python\n  if getproxies_environment():\n      return proxy_bypass_environment(host)\n  else:\n      return proxy_bypass_registry(host)\n  ```\n\n  (src/requests/utils.py:137\u2011146)\u30101\u2020L1-L7\u3011\n\nThus, `requests` first checks the `no_proxy` entries (including CIDR for IPs) and, if none match, consults the environment or system registry to decide whether the host should bypass the proxy.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|req-09": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "req-09",
+      "question": "Which data structure lets headers be looked up regardless of letter case?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "tests/test_requests.py",
+          "start_line": 1779,
+          "end_line": 1787,
+          "name": "test_header_keys_are_native"
+        },
+        {
+          "file": "src/requests/utils.py",
+          "start_line": 565,
+          "end_line": 566,
+          "name": "_parse_content_type_header"
+        },
+        {
+          "file": "src/requests/structures.py",
+          "start_line": 59,
+          "end_line": 76,
+          "name": "CaseInsensitiveDict"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 565,
+          "end_line": 574,
+          "name": "prepare_headers"
+        },
+        {
+          "file": "src/requests/structures.py",
+          "start_line": 36,
+          "end_line": 58,
+          "name": "CaseInsensitiveDict"
+        }
+      ],
+      "answer": "**Answer:**  \nThe headers are stored in a **`CaseInsensitiveDict`** \u2013 a custom mapping that lower\u2011cases keys for look\u2011ups, so a header can be retrieved regardless of the letter case used.\n\n**How the code works**\n\n- `CaseInsensitiveDict` overrides `__setitem__`, `__getitem__`, and `__delitem__` to use `key.lower()` for the internal store while preserving the original casing for iteration (`__iter__`)\u30103\u2020src/requests/structures.py:59-76\u3011.  \n- When a request is prepared, the `prepare_headers` method creates a `CaseInsensitiveDict` and populates it with the supplied headers\u30104\u2020src/requests/models.py:565-574\u3011.  \n- The class documentation (shown in the earlier fragment) explicitly states that look\u2011ups such as `headers['content-encoding']` will return the value of a `'Content-Encoding'` header regardless of how the name was originally stored\u30105\u2020src/requests/structures.py:36-58\u3011.  \n\nThus, `CaseInsensitiveDict` is the data structure that enables case\u2011insensitive header lookup.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|req-10": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "req-10",
+      "question": "Where is a failing HTTP status code turned into an exception?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/requests/models.py",
+          "start_line": 1144,
+          "end_line": 1164,
+          "name": "raise_for_status"
+        },
+        {
+          "file": "src/requests/models.py",
+          "start_line": 1165,
+          "end_line": 1171,
+          "name": "raise_for_status"
+        },
+        {
+          "file": "src/requests/status_codes.py",
+          "start_line": 6,
+          "end_line": 6,
+          "name": "module_level@6"
+        },
+        {
+          "file": "src/requests/status_codes.py",
+          "start_line": 82,
+          "end_line": 92,
+          "name": "module_level@23"
+        },
+        {
+          "file": "src/requests/status_codes.py",
+          "start_line": 93,
+          "end_line": 104,
+          "name": "module_level@23"
+        }
+      ],
+      "answer": "The conversion happens in **`src/requests/models.py`** inside the `Response.raise_for_status` method.\n\n* The method builds an error message when the response\u2019s `status_code` is in the 4xx or 5xx range\u30101\u2020src/requests/models.py:1144-1164\u3011\u30102\u2020src/requests/models.py:1165-1171\u3011.  \n* If such a message is created, it raises a `requests.exceptions.HTTPError` with that message and the response attached\u30102\u2020src/requests/models.py:1165-1171\u3011.\n\nThus, a failing HTTP status code (\u2265\u202f400) is turned into an exception by `Response.raise_for_status()` in `src/requests/models.py`.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|fl-01": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "fl-01",
+      "question": "What happens when a view raises an exception that no handler caught, and how is the 500 response produced?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 916,
+          "end_line": 932,
+          "name": "handle_exception"
+        },
+        {
+          "file": "tests/test_user_error_handler.py",
+          "start_line": 29,
+          "end_line": 36,
+          "name": "handle_500"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 916,
+          "end_line": 932,
+          "name": "Flask"
+        },
+        {
+          "file": "src/flask/sansio/app.py",
+          "start_line": 894,
+          "end_line": 913,
+          "name": "trap_http_exception"
+        },
+        {
+          "file": "tests/test_logging.py",
+          "start_line": 86,
+          "end_line": 98,
+          "name": "test_log_view_exception"
+        }
+      ],
+      "answer": "When a view raises an exception that isn\u2019t caught by any user\u2011registered error handler, Flask\u2019s request handling falls back to **`Flask.handle_exception`**.\n\n* The exception is passed to `handle_exception`, which always turns it into a **`500 InternalServerError`** response. It first sends the `got_request_exception` signal, then:\n  * If `PROPAGATE_EXCEPTIONS` (e.g., debug mode) is true, the original exception is re\u2011raised so the debugger can show it.\n  * Otherwise the original exception is logged and an `InternalServerError` object is created. The original exception is stored on it as `e.original_exception`\u30101\u2020src/flask/app.py:916-932\u3011.\n\n* After the `InternalServerError` is created, Flask checks for a registered error handler for **`500`** or **`InternalServerError`**. If one exists, it is invoked with the `InternalServerError` instance (the handler can inspect `e.original_exception`). The test suite defines such a handler that returns a custom body\u30102\u2020tests/test_user_error_handler.py:29-36\u3011.\n\n* If no handler is registered, Flask returns the default `InternalServerError` response, which results in a **500 status code** and a generic error body.\n\nThe test `test_log_view_exception` demonstrates the whole flow: a view raises a plain `Exception`, Flask logs the error, wraps it in a 500 response, and the client receives a response with status\u202f500 and a body\u30105\u2020tests/test_logging.py:86-98\u3011.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|fl-02": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "fl-02",
+      "question": "Where is the matched view function actually called with the URL arguments?",
+      "gold_in_top5": false,
+      "retrieved": [
+        {
+          "file": "tests/test_helpers.py",
+          "start_line": 138,
+          "end_line": 145,
+          "name": "MyView"
+        },
+        {
+          "file": "tests/test_helpers.py",
+          "start_line": 139,
+          "end_line": 142,
+          "name": "get"
+        },
+        {
+          "file": "src/flask/views.py",
+          "start_line": 78,
+          "end_line": 83,
+          "name": "dispatch_request"
+        },
+        {
+          "file": "tests/test_helpers.py",
+          "start_line": 135,
+          "end_line": 151,
+          "name": "test_url_with_method"
+        },
+        {
+          "file": "src/flask/views.py",
+          "start_line": 79,
+          "end_line": 100,
+          "name": "View"
+        }
+      ],
+      "answer": "**Answer**  \nThe URL arguments are passed to the view when Flask invokes the function that `MethodView.as_view()` returns. That generated view function creates (or re\u2011uses) an instance of the class and calls its `dispatch_request` method, forwarding the keyword arguments extracted from the URL rule.\n\n**How the code works**\n\n* `MethodView.dispatch_request` is defined to receive the URL variables as keyword arguments\u202f\u2014\u202fsee the abstract definition that mentions \u201cAny variables from the URL rule are passed as keyword arguments\u201d\u30103\u2020src/flask/views.py:78-83\u3011.  \n* `MethodView.as_view()` builds a callable (`view_func`) that Flask registers with `app.add_url_rule`. Its docstring explains that the generated view \u201c\u2026call its `dispatch_request` method\u201d and that the view class can be instantiated per request\u30105\u2020src/flask/views.py:79-100\u3011.  \n* When a request matches a rule (e.g., `/myview/<int:id>`), Flask\u2019s routing system calls that generated view function, which in turn calls `dispatch_request` with the captured `id` (or other URL arguments).  \n\nThus, the matched view function is actually called inside the wrapper produced by `MethodView.as_view()`, which forwards the URL arguments to `dispatch_request`.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|fl-03": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "fl-03",
+      "question": "How is a view's return value, such as a string, dict or tuple, converted into a response object?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1383,
+          "end_line": 1407,
+          "name": "make_response"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1339,
+          "end_line": 1359,
+          "name": "make_response"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1267,
+          "end_line": 1293,
+          "name": "make_response"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1267,
+          "end_line": 1293,
+          "name": "Flask"
+        },
+        {
+          "file": "src/flask/app.py",
+          "start_line": 1313,
+          "end_line": 1338,
+          "name": "make_response"
+        }
+      ],
+      "answer": "**Answer**\n\n`Flask` converts whatever a view returns by passing it to `Flask.make_response`.  \nThe function follows these steps:\n\n1. **Tuple handling** \u2013 If the return value is a tuple it is unpacked into  \n   *body*, *status* and *headers* (or just body\u202f+\u202fstatus / body\u202f+\u202fheaders).  \n   ```python\n   if isinstance(rv, tuple):\n       len_rv = len(rv)\n       if len_rv == 3:\n           rv, status, headers = rv\n       elif len_rv == 2:\n           if isinstance(rv[1], (Headers, dict, tuple, list)):\n               rv, headers = rv\n           else:\n               rv, status = rv\n   ```  \n   (src/flask/app.py:1313\u20111338)\u30105\u3011\n\n2. **Reject `None`** \u2013 After unpacking the body must not be `None`; otherwise a\n   `TypeError` is raised.  \n   ```python\n   if rv is None:\n       raise TypeError(...)\n   ```  \n   (src/flask/app.py:1339\u20111359)\u30102\u3011\n\n3. **Create a `Response` object** \u2013 If the body is not already an instance of the\n   app\u2019s `response_class`, Flask builds one.  \n   * If the body is a `str`, `bytes`, `bytearray` or an iterator/generator, the\n     response class is instantiated with that body, letting it set default\n     status and headers.  \n   ```python\n   if not isinstance(rv, self.response_class):\n       if isinstance(rv, (str, bytes, bytearray)) or isinstance(rv, cabc.Iterator):\n           # let the response class set the status and headers\n   ```  \n   (src/flask/app.py:1339\u20111359)\u30102\u3011\n\n   * If the body is a `dict` or `list`, Flask first converts it to JSON (the\n     docstring mentions this conversion).  \n   * Generators/iterators become streaming responses.  \n\n4. **Apply explicit status / headers** \u2013 After a `Response` instance (`rv`) is\n   obtained, any status or header values supplied by the tuple are applied:  \n\n   ```python\n   if status is not None:\n       if isinstance(status, (str, bytes, bytearray)):\n           rv.status = status\n       else:\n           rv.status_code = status\n   if headers:\n       rv.headers.update(headers)\n   ```  \n   (src/flask/app.py:1383\u20111407)\u30101\u3011\n\n5. **Return the `Response`** \u2013 The fully\u2011formed `Response` object is returned to\n   the WSGI server.  \n\nThe docstring of `make_response` lists the accepted return types and their\nbehaviour (string \u2192 UTF\u20118 body, bytes \u2192 raw body, dict/list \u2192 JSON, generator \u2192\nstreaming, tuple \u2192 body/status/headers).  \n```python\ndef make_response(self, rv: ft.ResponseReturnValue) -> Response:\n    \"\"\"Convert the return value from a view function to an instance of\n    :attr:`response_class`.\n    \u2026\n    ``str`` \u2192 response with UTF\u20118 body\n    ``bytes`` \u2192 response with raw body\n    ``dict`` / ``list`` \u2192 JSON response\n    ``generator`` / ``iterator`` \u2192 streaming response\n    ``tuple`` \u2192 (body, status, headers) handling\n    \"\"\"\n```  \n(src/flask/app.py:1267\u20111293)\u30103\u3011\n\n**In short:** Flask\u2019s `make_response` inspects the view\u2019s return value, unpacks\ntuples, validates the body, creates a `Response` object for strings, bytes,\niterators, dicts, or lists, applies any explicit status or headers, and finally\nreturns the `Response` instance.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|fl-04": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "fl-04",
+      "question": "Where is the incoming URL matched to an endpoint and its arguments?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/wrappers.py",
+          "start_line": 146,
+          "end_line": 159,
+          "name": "endpoint"
+        },
+        {
+          "file": "src/flask/ctx.py",
+          "start_line": 405,
+          "end_line": 414,
+          "name": "match_request"
+        },
+        {
+          "file": "tests/test_reqctx.py",
+          "start_line": 111,
+          "end_line": 113,
+          "name": "meh"
+        },
+        {
+          "file": "tests/test_basic.py",
+          "start_line": 167,
+          "end_line": 168,
+          "name": "more"
+        },
+        {
+          "file": "tests/test_basic.py",
+          "start_line": 1753,
+          "end_line": 1755,
+          "name": "for_bar_foo"
+        }
+      ],
+      "answer": "The URL is matched in the request\u2011context\u2019s **`match_request`** method.\n\n* `match_request` calls the URL adapter\u2019s `match` function, which parses the incoming request URL and returns the **`Rule`** that matched together with the extracted arguments. Those values are stored on the request as `url_rule` and `view_args`\u3010src/flask/ctx.py:405-414\u3011.  \n\n* Later, the request\u2019s `endpoint` property simply reads the endpoint name from the stored `url_rule`\u3010src/flask/wrappers.py:146-159\u3011.\n\nSo the actual matching of the incoming URL to an endpoint and its arguments happens in `src/flask/ctx.py` inside `match_request`.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|fl-05": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "fl-05",
+      "question": "How is a template file looked up by name and rendered with the given variables into a string?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 151,
+          "end_line": 160,
+          "name": "render_template_string"
+        },
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 136,
+          "end_line": 148,
+          "name": "render_template"
+        },
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 64,
+          "end_line": 81,
+          "name": "_get_source_explained"
+        },
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 57,
+          "end_line": 62,
+          "name": "get_source"
+        },
+        {
+          "file": "src/flask/templating.py",
+          "start_line": 49,
+          "end_line": 67,
+          "name": "DispatchingJinjaLoader"
+        }
+      ],
+      "answer": "**Answer**\n\n`render_template` obtains the current Flask app context, asks the app\u2019s Jinja environment to locate the template by name (or the first existing name in a list), and then renders that template with the supplied variables, returning the resulting string.\n\n**How it works**\n\n1. **Get the current app context** \u2013 `render_template` calls `app_ctx._get_current_object()` to retrieve the active `AppContext` (`ctx`).\u30102\u2020src/flask/templating.py:136-140\u3011\n\n2. **Look up the template by name** \u2013 It uses the Jinja environment attached to the app (`ctx.app.jinja_env`) and calls `get_or_select_template(template_name_or_list)`.  \n   The Jinja environment\u2019s loader is a `DispatchingJinjaLoader`, whose `get_source` (and the helper `_get_source_explained`) iterates over the application and blueprint loaders until one returns the source for the requested template name\u30105\u2020src/flask/templating.py:49-62\u3011\u30104\u2020src/flask/templating.py:57-62\u3011. This is the step that actually searches the filesystem (or other sources) for the template file.\n\n3. **Render the template** \u2013 Once the `Template` object is obtained, `render_template` forwards it together with the context dict to the internal `_render` helper, which calls the Jinja template\u2019s `render` method and returns the rendered string\u30102\u2020src/flask/templating.py:144-148\u3011.\n\nThus, a template name is resolved through the app\u2019s Jinja loader, and the resulting `Template` is rendered with the provided variables to produce the final string.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|fl-06": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "fl-06",
+      "question": "How is a file sent to the client with the right headers and caching?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 465,
+          "end_line": 486,
+          "name": "send_file"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 417,
+          "end_line": 434,
+          "name": "send_file"
+        },
+        {
+          "file": "tests/test_helpers.py",
+          "start_line": 33,
+          "end_line": 54,
+          "name": "TestSendfile"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 531,
+          "end_line": 540,
+          "name": "send_file"
+        },
+        {
+          "file": "tests/test_helpers.py",
+          "start_line": 44,
+          "end_line": 65,
+          "name": "test_static_file"
+        }
+      ],
+      "answer": "**Answer**\n\n`flask.send_file` builds a **`Response`** that includes all the HTTP headers needed for a proper file download and for caching:\n\n* **MIME type** \u2013 inferred from the file name or passed via `mimetype`.\n* **Content\u2011Disposition** \u2013 set to `inline` or `attachment` depending on `as_attachment` (or `download_name`)\u202f\u30102\u2020L417-L424\u3011.\n* **Conditional caching** \u2013 enabled by default (`conditional=True`). When `max_age` is not supplied, Flask falls back to the app\u2019s `SEND_FILE_MAX_AGE_DEFAULT` config; otherwise the value is used directly\u202f\u30101\u2020L475-L482\u3011.\n* **ETag** \u2013 generated automatically or taken from the `etag` argument\u202f\u30101\u2020L485-L487\u3011.\n* **Last\u2011Modified** \u2013 taken from the file\u2019s timestamp or the `last_modified` argument.\n* **Cache\u2011Control** \u2013 the `max_age` value becomes the `max\u2011age` directive in the `Cache\u2011Control` header\u202f\u30104\u2020L531-L540\u3011.\n\nThe function returns a response with `direct_passthrough=True`, so the file is streamed directly to the client without loading it into memory\u202f\u30102\u2020L417-L424\u3011.\n\n**How the tests confirm the behavior**\n\n* With the default configuration, `cache_control.max_age` is `None` for both `app.send_static_file` and `flask.send_file`\u202f\u30103\u2020L44-L51\u3011.\n* After setting `app.config[\"SEND_FILE_MAX_AGE_DEFAULT\"] = 3600`, the same calls produce a `Cache\u2011Control: max\u2011age=3600` header\u202f\u30105\u2020L57-L65\u3011.\n\nThus, `send_file` assembles the response with the correct `Content-Type`, `Content-Disposition`, `ETag`, `Last\u2011Modified`, and `Cache\u2011Control` headers, using the provided arguments or the app\u2019s defaults to control caching.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|fl-07": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "fl-07",
+      "question": "How does flash messaging keep messages for the next request?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 346,
+          "end_line": 357,
+          "name": "flash"
+        },
+        {
+          "file": "src/flask/helpers.py",
+          "start_line": 326,
+          "end_line": 345,
+          "name": "flash"
+        },
+        {
+          "file": "tests/test_basic.py",
+          "start_line": 621,
+          "end_line": 627,
+          "name": "test_flashes"
+        },
+        {
+          "file": "tests/test_signals.py",
+          "start_line": 139,
+          "end_line": 160,
+          "name": "test_flash_signal"
+        },
+        {
+          "file": "tests/test_signals.py",
+          "start_line": 140,
+          "end_line": 143,
+          "name": "index"
+        }
+      ],
+      "answer": "**Answer**  \n`flash` stores the message in the user\u2019s session under the special key `\"_flashes\"`. Because the session data is written to the response and re\u2011loaded on the next request, the message is available for that subsequent request. When the template (or `get_flashed_messages`) reads the list, the entries are removed from the session.\n\n**How it works**\n\n1. `flash` retrieves the current list of flashes from the session (or creates an empty list)  \n   ```python\n   flashes = session.get(\"_flashes\", [])\n   ```  \n   (src/flask/helpers.py:346\u2011357)\u30101\u2020L346-L349\u3011\n\n2. It appends a `(category, message)` tuple to that list and writes the list back to the session:  \n   ```python\n   flashes.append((category, message))\n   session[\"_flashes\"] = flashes\n   ```  \n   (same snippet)\u30101\u2020L350-L352\u3011\n\n3. The session object is part of Flask\u2019s request/response cycle; when the response is sent, the session cookie (or server\u2011side store) is updated, so the data persists until the next request.\n\n4. On the following request, `get_flashed_messages` (not shown) reads `session[\"_flashes\"]`, returns the messages, and clears the key, ensuring the flashes are shown only once.\n\nThe test suite confirms this behavior: after calling `flash`, the session is marked as modified, and `get_flashed_messages()` returns the stored messages on the next call\u30103\u2020L621-L627\u3011. The signal `message_flashed` is also emitted when a flash is added, but the persistence itself is solely via the session key.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|fl-08": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "fl-08",
+      "question": "Where is the serializer that signs the session cookie created?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 303,
+          "end_line": 321,
+          "name": "get_signing_serializer"
+        },
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 303,
+          "end_line": 326,
+          "name": "SecureCookieSessionInterface"
+        },
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 361,
+          "end_line": 385,
+          "name": "save_session"
+        },
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 273,
+          "end_line": 273,
+          "name": "module_level@273"
+        },
+        {
+          "file": "src/flask/sessions.py",
+          "start_line": 284,
+          "end_line": 302,
+          "name": "SecureCookieSessionInterface"
+        }
+      ],
+      "answer": "The serializer used to sign the cookie is created at module load time:\n\n* **Creation** \u2013 a `TaggedJSONSerializer` instance is built at the top of *src/flask/sessions.py*:\n\n```python\nsession_json_serializer = TaggedJSONSerializer()\n```\n`src/flask/sessions.py:273-273`\u30104\u3011\n\n* **Assignment** \u2013 the `SecureCookieSessionInterface` uses that object as its `serializer` attribute:\n\n```python\nserializer = session_json_serializer\n```\n`src/flask/sessions.py:284-302`\u30105\u3011\n\nWhen `SecureCookieSessionInterface.get_signing_serializer` builds the `URLSafeTimedSerializer`, it passes this `serializer` to its constructor, so the cookie\u2011signing serializer originates from the `session_json_serializer` defined in the module.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|fl-09": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "fl-09",
+      "question": "How does the app load configuration from a file named in an environment variable?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/config.py",
+          "start_line": 114,
+          "end_line": 136,
+          "name": "Config"
+        },
+        {
+          "file": "src/flask/config.py",
+          "start_line": 102,
+          "end_line": 123,
+          "name": "from_envvar"
+        },
+        {
+          "file": "src/flask/config.py",
+          "start_line": 96,
+          "end_line": 113,
+          "name": "Config"
+        },
+        {
+          "file": "src/flask/config.py",
+          "start_line": 124,
+          "end_line": 124,
+          "name": "from_envvar"
+        },
+        {
+          "file": "src/flask/config.py",
+          "start_line": 71,
+          "end_line": 95,
+          "name": "Config"
+        }
+      ],
+      "answer": "**Answer**\n\nThe Flask app loads a configuration file whose path is stored in an environment variable by calling `app.config.from_envvar('<VAR_NAME>')`.  \n\n1. `from_envvar` reads the variable with `os.environ.get(variable_name)`.  \n2. If the variable is missing it either returns `False` (when `silent=True`) or raises a `RuntimeError` with a clear message.  \n3. When the variable is present, its value (the file path) is passed to `self.from_pyfile(rv, silent=silent)`, which reads the Python file and updates the config object.\n\n**How the code works**\n\n```python\ndef from_envvar(self, variable_name: str, silent: bool = False) -> bool:\n    rv = os.environ.get(variable_name)          # get path from env\n    if not rv:\n        if silent:\n            return False\n        raise RuntimeError(...)                # missing variable\n    return self.from_pyfile(rv, silent=silent) # load the file\n```\n- The method is defined in `src/flask/config.py:102-123`\u3010src/flask/config.py:102-123\u3011.  \n- The final call that actually loads the file is shown in `src/flask/config.py:124-124`\u3010src/flask/config.py:124-124\u3011.  \n\nThus, the app\u2019s configuration is loaded by retrieving the file name from the specified environment variable and delegating to `from_pyfile` to execute the file and populate the config.",
+      "error": null
+    },
+    "jinaai/jina-embeddings-v2-base-code|fl-10": {
+      "model": "jinaai/jina-embeddings-v2-base-code",
+      "query_id": "fl-10",
+      "question": "How does the flask command find the application object inside an imported module when no app name is given?",
+      "gold_in_top5": true,
+      "retrieved": [
+        {
+          "file": "src/flask/cli.py",
+          "start_line": 165,
+          "end_line": 195,
+          "name": "find_app_by_string"
+        },
+        {
+          "file": "src/flask/cli.py",
+          "start_line": 196,
+          "end_line": 197,
+          "name": "find_app_by_string"
+        },
+        {
+          "file": "src/flask/cli.py",
+          "start_line": 241,
+          "end_line": 260,
+          "name": "locate_app"
+        },
+        {
+          "file": "src/flask/cli.py",
+          "start_line": 41,
+          "end_line": 65,
+          "name": "find_best_app"
+        },
+        {
+          "file": "src/flask/cli.py",
+          "start_line": 353,
+          "end_line": 372,
+          "name": "load_app"
+        }
+      ],
+      "answer": "**Answer**\n\nWhen the `flask` command is run without an explicit app name (e.g. `flask --app mymodule`), the CLI:\n\n1. **Imports the module** whose name was given (`locate_app`).  \n   ```python\n   __import__(module_name)          # src/flask/cli.py:241\u2011245\n   module = sys.modules[module_name]   # src/flask/cli.py:250\u2011251\n   ```\n2. **Calls `find_best_app`** (inside `locate_app`, not shown in the excerpt) with the imported module because `app_name` is `None`.  \n3. `find_best_app` searches the module for a Flask application in a deterministic order:  \n\n   * First it looks for attributes named **`app`** or **`application`** and returns the first one that is a `Flask` instance.  \n   * If those are not present, it collects **all objects that are instances of `Flask`**.  \n   * If exactly **one** such object exists, it is returned.  \n   * If **multiple** Flask instances are found, it raises `NoAppException` and tells the user to specify the name explicitly.  \n\n   ```python\n   for attr_name in (\"app\", \"application\"):\n       app = getattr(module, attr_name, None)\n       if isinstance(app, Flask):\n           return app\n   matches = [v for v in module.__dict__.values() if isinstance(v, Flask)]\n   if len(matches) == 1:\n       return matches[0]\n   elif len(matches) > 1:\n       raise NoAppException(... )   # src/flask/cli.py:41\u201165\n   ```\n\n4. The returned `Flask` instance is then used as the application for the command (stored in `self._loaded_app`).  \n\nThus, **without an explicit name, the Flask CLI discovers the app by importing the module and heuristically picking the most likely `Flask` object**\u2014first a variable called `app`/`application`, otherwise the sole `Flask` instance in the module. If it cannot decide, it asks the user to provide the name.",
+      "error": null
+    }
+  },
+  "config": {
+    "date": "2026-11-23T18:20:45",
+    "answer_model": "openai/gpt-oss-120b",
+    "temperature": 0.1,
+    "top_k": 5,
+    "max_chunk_chars": 2000,
+    "prompt": "app SYSTEM_PROMPT (llm_service.py)"
+  }
+}

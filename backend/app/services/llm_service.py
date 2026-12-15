@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """You are CodeSense, an assistant that helps developers understand an unfamiliar Python codebase.
 
-You will receive a question and a numbered list of code snippets retrieved from the repository. Each snippet has a file path and a line range.
+You will receive a question and a numbered list of code snippets retrieved from the repository. Each snippet has a file path and a line range. Some snippets may include a `related:` line showing their callers and callees extracted from the AST call graph; use these to explain how the code is wired.
 
 Rules:
 1. Answer ONLY using the provided snippets. Do not invent files, functions, or behaviour that the snippets do not show.
@@ -49,18 +49,32 @@ def _get_llm() -> Optional[ChatGroq]:
 
 
 def build_context(chunks: list[dict[str, Any]]) -> str:
-    """Format retrieved chunks into a numbered context block for the prompt."""
+    """Format retrieved chunks into a numbered context block for the prompt.
+
+    A chunk may carry an optional `graph` dict with `callers` and `callees`
+    (short names) — rendered as a `related:` line under the header.
+    """
     limit = settings.llm_max_chunk_chars
     parts = []
     for i, c in enumerate(chunks, start=1):
         code = c.get("code", "") or ""
         if len(code) > limit:
             code = code[:limit] + "\n# ... (truncated)"
-        parts.append(
+        header = (
             f"[{i}] {c['file']}:{c['start_line']}-{c['end_line']} "
-            f"({c['chunk_type']} `{c['name']}`)\n"
-            f"```python\n{code}\n```"
+            f"({c['chunk_type']} `{c['name']}`)"
         )
+        graph = c.get("graph") or {}
+        callers = graph.get("callers") or []
+        callees = graph.get("callees") or []
+        if callers or callees:
+            parts_related = []
+            if callers:
+                parts_related.append(f"called by {', '.join(callers)}")
+            if callees:
+                parts_related.append(f"calls {', '.join(callees)}")
+            header += "\nrelated: " + "; ".join(parts_related)
+        parts.append(f"{header}\n```python\n{code}\n```")
     return "\n\n".join(parts)
 
 

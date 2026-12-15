@@ -1,21 +1,48 @@
 import json
 from pathlib import Path
 
+import networkx as nx
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sklearn.metrics.pairwise import cosine_similarity
 from indexing.embedder import REGISTRY, load_embedding_model
 
 from app.config import settings
 from app.database import get_db
 from app.services import llm_service
 from app.services import repository_service as svc
+from retrieval.graph_expand import expand_with_graph
+from retrieval.pipeline import retrieve
 
 router = APIRouter(tags=["query"])
 
 INDEXES_DIR = Path(__file__).resolve().parent.parent.parent.parent / "data" / "indexes"
 _model_cache: dict = {}
+_bm25_cache: dict[str, object] = {}
+_graph_cache: dict[str, nx.DiGraph] = {}
+
+
+def _get_bm25_index(repo_id: str):
+    if repo_id in _bm25_cache:
+        return _bm25_cache[repo_id]
+    path = INDEXES_DIR / repo_id / "bm25.json"
+    if not path.exists():
+        return None
+    from retrieval.bm25 import BM25Index
+    index = BM25Index.load(str(path))
+    _bm25_cache[repo_id] = index
+    return index
+
+
+def _get_graph(repo_id: str) -> nx.DiGraph | None:
+    if repo_id in _graph_cache:
+        return _graph_cache[repo_id]
+    path = INDEXES_DIR / repo_id / "graph.graphml"
+    if not path.exists():
+        return None
+    g = nx.read_graphml(path)
+    _graph_cache[repo_id] = g
+    return g
 
 
 def _load_index(repo_id: str):
@@ -91,24 +118,32 @@ async def query(
 
     chunks, embeddings, model, _metadata = _load_index(repo_id)
 
-    # Embed the query and retrieve the most similar chunks
-    # encode_queries applies the model's query-side prefix (needed by BGE).
-    query_vec = model.encode_queries([question])
-    if query_vec.shape[1] != embeddings.shape[1]:
-        raise HTTPException(
-            status_code=500,
-            detail="Query and index embedding sizes differ. Re-index the repository.",
-        )
-    similarities = cosine_similarity(query_vec, embeddings)[0]
-    top_indices = np.argsort(similarities)[::-1][: settings.llm_top_k]
+    bm25_index = _get_bm25_index(repo_id)
+    ranked = retrieve(
+        question=question,
+        chunks=chunks,
+        embeddings=embeddings,
+        model=model,
+        bm25_index=bm25_index,
+        mode=settings.retrieval_mode,
+        top_k=settings.llm_top_k,
+    )
+    top_indices = [idx for idx, _score in ranked]
+    score_by_idx = {idx: float(score) for idx, score in ranked}
 
-    # Build the response payload (previews) and the LLM input (full code)
+    # Graph expansion: pull 1-hop callers/callees of the top chunks so the LLM
+    # gets call-site context. Citations stay as the originally ranked top-k.
+    graph = _get_graph(repo_id)
+    expanded_indices, graph_ctx = expand_with_graph(ranked, chunks, graph)
+    graph_used = graph is not None and bool(graph_ctx)
+
+    # Build the response payload (previews) from the ranked top-k, and the
+    # LLM input (full code) from the expanded set so the LLM sees neighbors.
     results = []
-    llm_chunks = []
     for idx in top_indices:
         chunk = chunks[idx]
         results.append({
-            "score": float(similarities[idx]),
+            "score": score_by_idx[idx],
             "file": chunk["file_path"],
             "start_line": chunk["start_line"],
             "end_line": chunk["end_line"],
@@ -116,14 +151,21 @@ async def query(
             "chunk_type": chunk["chunk_type"],
             "code_preview": chunk["code"][:400],
         })
-        llm_chunks.append({
+
+    llm_chunks = []
+    for idx in expanded_indices:
+        chunk = chunks[idx]
+        entry = {
             "file": chunk["file_path"],
             "start_line": chunk["start_line"],
             "end_line": chunk["end_line"],
             "name": chunk["name"],
             "chunk_type": chunk["chunk_type"],
             "code": chunk["code"],
-        })
+        }
+        if idx in graph_ctx:
+            entry["graph"] = graph_ctx[idx]
+        llm_chunks.append(entry)
 
     # Ask the LLM to answer from the retrieved chunks. generate_answer returns
     # None when the key is missing or the Groq call fails, in which case we
@@ -143,6 +185,7 @@ async def query(
         "question": question,
         "answer": answer,
         "answer_source": answer_source,
+        "graph_used": graph_used,
         "citations": [
             {
                 "file": r["file"],

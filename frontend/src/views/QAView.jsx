@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import {
   ArrowUp, Check, Copy, FileCode2, Info, RotateCcw, Sparkles, Trash2, TriangleAlert, User,
 } from "lucide-react";
@@ -54,11 +54,12 @@ function Citations({ citations, onCite }) {
   );
 }
 
-function AiMessage({ msg, onCite }) {
+const AiMessage = memo(function AiMessage({ msg, onCite }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(msg.text);
+      // copy the readable answer without the diagram data
+      await navigator.clipboard.writeText(msg.text.replace(/```diagram[\s\S]*?```\s*/g, "").trim());
       setCopied(true);
       setTimeout(() => setCopied(false), 1400);
     } catch { /* ignore */ }
@@ -83,9 +84,13 @@ function AiMessage({ msg, onCite }) {
       </div>
     </div>
   );
-}
+});
 
 export default function QAView({ repo, messages, setMessages, onCite, prefill, onAsked }) {
+  // a stable callback, so memoised answers are not re-rendered when App re-renders
+  const citeRef = useRef(onCite);
+  citeRef.current = onCite;
+  const onCiteRef = useRef((...args) => citeRef.current?.(...args)).current;
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
   const scrollRef = useRef(null);
@@ -193,7 +198,7 @@ export default function QAView({ repo, messages, setMessages, onCite, prefill, o
                   <div className="avatar user" aria-hidden><User size={15} /></div>
                 </div>
               ) : m.role === "ai" ? (
-                <AiMessage key={m.id} msg={m} onCite={onCite} />
+                <AiMessage key={m.id} msg={m} onCite={onCiteRef} />
               ) : (
                 <div key={m.id} className="msg ai">
                   <div className="avatar err" aria-hidden><TriangleAlert size={15} /></div>

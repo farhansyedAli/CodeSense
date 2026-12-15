@@ -122,12 +122,16 @@ Sprint 1/
 │   ├── .env                        Environment variables (DB URL, API keys)
 │   └── venv/                       Virtual environment (not committed)
 │
-├── frontend/                       The web UI (HTML/CSS/vanilla JS)
-│   ├── index.html                  The main page: sidebar, tab bar, panels,
-│   │                               chat input, source preview pane
-│   ├── index.css                   All styling (dark theme, three-column layout)
-│   └── script.js                   All JavaScript (fetch calls, rendering,
-│                                   tab switching, polling, message handling)
+├── frontend/                       The web UI (React 18 + Vite)
+│   ├── index.html                  Vite entry page
+│   ├── package.json                Frontend dependencies and npm scripts
+│   ├── vite.config.js              Dev server on :5173, forwards /api to :8000
+│   └── src/
+│       ├── App.jsx                 Layout, routing between views, app state
+│       ├── components/             Sidebar, source panel, dialogs, states
+│       ├── views/                  Ask, Architecture, Security, Impact views
+│       ├── lib/                    API client, hooks, helpers
+│       └── styles/                 Design tokens (dark/light) and CSS
 │
 ├── data/                           All runtime data (not committed to git)
 │   ├── repos/                      Cloned GitHub repositories, one folder per
@@ -149,7 +153,7 @@ Sprint 1/
 
 - **`backend/app/`** — everything the HTTP server needs. Routers stay thin; services hold business logic.
 - **`backend/indexing/`** — the pipeline is decoupled from FastAPI. It can be called from a script, a test, or a background task. This is the same code you tested in the spike.
-- **`frontend/`** — served by FastAPI as static files. Kept simple (no build step) so Sprint 1 focuses on the pipeline, not the tooling.
+- **`frontend/`** — the React app (Vite). In development it runs on its own dev server (`npm run dev`, port 5173) and forwards `/api` calls to FastAPI. After `npm run build`, FastAPI also serves the built app from `frontend/dist/` on port 8000.
 - **`data/`** — never touched by source code, only by the running pipeline. Deleting it forces a full re-index.
 - **`docs/`** — anything that is read by a human (sprint plans, demo scripts) lives here.
 
@@ -237,7 +241,7 @@ The frontend calls `GET /api/file` with the file path and line number. The backe
 | Python      | 3.10 or higher     | 3.11 recommended                  |
 | PostgreSQL  | 14 or higher       | With pgvector extension installed |
 | Git         | Any recent version | Must be on PATH                   |
-| Node.js     | Not required       | The frontend has no build step    |
+| Node.js     | 18 or higher       | Needed to run the React frontend  |
 
 ---
 
@@ -328,15 +332,34 @@ INFO:     Application startup complete.
 
 **Leave this terminal open.** The server must stay running.
 
-### 9.2 Open the Frontend
+### 9.2 Start the Frontend (React)
 
-**Open the browser and go to:**
+Open a **second terminal** (keep the backend running in the first one):
+
+```bash
+cd frontend
+npm install        # first time only, or after package.json changes
+npm run dev
+```
+
+Then open:
 
 ```
-http://localhost:8000
+http://localhost:5173
 ```
 
-Do not use Live Server or open the HTML file directly. The FastAPI server serves both the API and the frontend on the same port, which avoids all CORS issues.
+The Vite dev server forwards every `/api` request to the backend on port 8000, so there are no CORS issues. Edits to files in `frontend/src` show up in the browser instantly.
+
+### 9.3 Optional: Serve Everything from Port 8000
+
+To use the app without the Vite dev server (for a demo, for example), build it once:
+
+```bash
+cd frontend
+npm run build
+```
+
+FastAPI then serves the built app from `frontend/dist/` at `http://localhost:8000`. Run `npm run build` again after any frontend change, or the page on port 8000 will show the old build.
 
 ---
 
@@ -428,7 +451,7 @@ Expected response:
 
 ### 10.4 Test in the Browser
 
-1. Open `http://localhost:8000`.
+1. Open `http://localhost:5173` (or `http://localhost:8000` if you ran `npm run build`).
 2. Click the repository card in the sidebar.
 3. Type a question in the chat box:
    ```
@@ -477,7 +500,7 @@ For `tiangolo/fastapi`:
 
 ### 10.7 Check Dependency Vulnerabilities
 
-1. Open `http://localhost:8000` and click an indexed repository in the sidebar.
+1. Open `http://localhost:5173` and click an indexed repository in the sidebar.
 2. Open the **Security** tab. The scan starts automatically and takes a few seconds.
 3. Check the result:
    - The summary cards show the number of vulnerabilities per severity.
@@ -672,9 +695,9 @@ Reads `requirements*.txt` and `package.json` (plus `package-lock.json` when pres
 | Symptom                                               | Cause                                                                      | Fix                                                                     |
 | :---------------------------------------------------- | :------------------------------------------------------------------------- | :---------------------------------------------------------------------- |
 | `NameError: name 'app' is not defined` at startup   | `include_router` was called at module level, not inside `create_app()` | Move all`app.include_router(...)` calls inside `create_app()`       |
-| Browser shows a blank page or unstyled HTML           | Opening the HTML file directly, or via Live Server on a different port     | Open`http://localhost:8000`, not `file://` or port 5500             |
-| `Failed to fetch` in the browser console            | The FastAPI server is not running                                          | Start it with`uvicorn app.main:app --reload --port 8000`              |
-| CORS error in the browser console                     | Frontend and backend are on different origins                              | Use`http://localhost:8000` — same origin for both                    |
+| Browser shows a blank page or the old frontend        | Opening the HTML file directly, or an old build in `frontend/dist`         | Run `npm run dev` in `frontend/` and open `http://localhost:5173`   |
+| `Failed to fetch` / API errors in the browser       | The FastAPI server is not running                                          | Start it with`uvicorn app.main:app --reload --port 8000`              |
+| CORS error in the browser console                     | Frontend opened on a port that does not proxy `/api`                       | Use `http://localhost:5173` (Vite proxy) or `http://localhost:8000` |
 | `Could not establish connection` in the console     | A browser extension, not CodeSense                                         | Ignore it, or test in an incognito window                               |
 | `Repository not found` on `/status` or `/query` | Wrong`repo_id`                                                           | Run`GET /api/repositories` and copy the correct `id`                |
 | `Repository is not ready to be queried`             | Indexing still running                                                     | Poll`/status` until `status` is `ready`                           |

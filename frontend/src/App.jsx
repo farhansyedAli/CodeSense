@@ -21,7 +21,8 @@ export default function App() {
   const [selectedId, setSelectedId] = usePersistentState("cs.selectedRepo", null);
   const [view, setView] = usePersistentState("cs.view", "qa");
   const [chats, setChats] = usePersistentState("cs.chats", {});
-  const [recent, setRecent] = usePersistentState("cs.recent", []);
+  // recent questions are kept per repository: { [repoId]: ["question", ...] }
+  const [recentByRepo, setRecentByRepo] = usePersistentState("cs.recentByRepo", {});
   const [theme, setTheme] = usePersistentState("cs.theme", "dark"); // dark by default
 
   // apply the theme to <html> so the CSS variables in tokens.css switch
@@ -71,8 +72,16 @@ export default function App() {
   );
 
   const addRecent = useCallback(
-    (q) => setRecent((r) => [q, ...r.filter((x) => x !== q)].slice(0, 8)),
-    [setRecent]
+    (repoId, q) =>
+      setRecentByRepo((all) => {
+        const list = all[repoId] || [];
+        return { ...all, [repoId]: [q, ...list.filter((x) => x !== q)].slice(0, 8) };
+      }),
+    [setRecentByRepo]
+  );
+  const clearRecent = useCallback(
+    (repoId) => setRecentByRepo((all) => { const { [repoId]: _, ...rest } = all; return rest; }),
+    [setRecentByRepo]
   );
 
   const runScan = useCallback(async (repoId) => {
@@ -108,6 +117,7 @@ export default function App() {
     }
     setChats((c) => { const { [target.id]: _, ...rest } = c; return rest; });
     setSecurity((s) => { const { [target.id]: _, ...rest } = s; return rest; });
+    clearRecent(target.id);
     if (selectedId === target.id) {
       const next = repos.find((r) => r.id !== target.id && r.status === "ready") || repos.find((r) => r.id !== target.id);
       setSelectedId(next ? next.id : null);
@@ -160,7 +170,7 @@ export default function App() {
         setMessages={setMessages}
         onCite={setSource}
         prefill={prefill}
-        onAsked={addRecent}
+        onAsked={(q) => addRecent(repo.id, q)}
       />
     );
   } else if (view === "arch") {
@@ -196,9 +206,9 @@ export default function App() {
         onView={goView}
         onConnect={() => { setConnectOpen(true); setNavOpen(false); }}
         securityCount={secCount}
-        recent={recent}
+        recent={(selectedId && recentByRepo[selectedId]) || []}
         onRecent={(q) => { setView("qa"); setPrefill({ text: q, n: Date.now() }); setNavOpen(false); }}
-        onClearRecent={() => setRecent([])}
+        onClearRecent={() => selectedId && clearRecent(selectedId)}
         open={navOpen}
         onClose={() => setNavOpen(false)}
         onReindex={(r) => reindex(r)}

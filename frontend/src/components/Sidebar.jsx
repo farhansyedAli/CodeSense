@@ -3,7 +3,7 @@ import {
   AlertCircle, ExternalLink, GitBranch, History, Loader2, MessagesSquare, MoreHorizontal,
   Network, Plus, RefreshCw, Search, ShieldCheck, Trash2, Workflow, X,
 } from "lucide-react";
-import { formatNumber } from "../lib/utils";
+import { formatNumber, githubBranch } from "../lib/utils";
 
 export const VIEWS = [
   { id: "qa", label: "Ask the codebase", short: "Q&A", icon: MessagesSquare },
@@ -35,9 +35,16 @@ function RepoStatus({ repo }) {
 
 const isBusy = (r) => r.status === "indexing" || r.status === "pending";
 
+function RepoBranch({ url }) {
+  const branch = githubBranch(url);
+  return branch ? <span className="repo-branch">branch: {branch}</span> : null;
+}
+
 // "⋯" menu on each repository: re-index, open on GitHub, delete.
 // Rendered with position: fixed so the scrolling repo list cannot clip it.
 function RepoMenu({ repo, onReindex, onDelete }) {
+  const branch = githubBranch(repo.url);
+  const repoLabel = branch ? `${repo.name} (${branch})` : repo.name;
   const [pos, setPos] = useState(null);
   const btnRef = useRef(null);
   const menuRef = useRef(null);
@@ -77,7 +84,7 @@ function RepoMenu({ repo, onReindex, onDelete }) {
         ref={btnRef}
         className={`repo-more ${pos ? "open" : ""}`}
         onClick={toggle}
-        aria-label={`Options for ${repo.name}`}
+        aria-label={`Options for ${repoLabel}`}
         aria-haspopup="menu"
         aria-expanded={!!pos}
       >
@@ -107,7 +114,10 @@ export default function Sidebar({
   securityCount, recent, onRecent, onClearRecent, open, onClose, onReindex, onDelete,
 }) {
   const [filter, setFilter] = useState("");
-  const shown = repos.filter((r) => r.name.toLowerCase().includes(filter.toLowerCase()));
+  const shown = repos.filter((r) =>
+    r.name.toLowerCase().includes(filter.toLowerCase()) ||
+    (githubBranch(r.url) || "").toLowerCase().includes(filter.toLowerCase())
+  );
 
   return (
     <aside className={`sidebar ${open ? "open" : ""}`} aria-label="Navigation">
@@ -179,6 +189,7 @@ export default function Sidebar({
                 <GitBranch size={15} className="repo-icon" aria-hidden />
                 <span className="repo-text">
                   <span className="repo-name">{r.name}</span>
+                  <RepoBranch url={r.url} />
                   <RepoStatus repo={r} />
                 </span>
                 {isBusy(r) && (

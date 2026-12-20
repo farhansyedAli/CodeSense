@@ -12,12 +12,15 @@ additive keys (qualname, header, embed_text, content_hash, parent, token_count).
 from __future__ import annotations
 
 import hashlib
+import logging
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
 from tree_sitter import Parser, Language
 import tree_sitter_python as tspython
+
+logger = logging.getLogger(__name__)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -790,17 +793,40 @@ def _run_strategy(
     total = len(files)
     all_chunks: list[dict] = []
     skipped: list[dict] = []
+    strategy = file_fn.__name__.removeprefix("_file_chunks_")
+    logger.info(
+        "Chunking strategy started strategy=%s python_files=%s budget=%s",
+        strategy,
+        total,
+        budget,
+        extra={"stage": "chunking"},
+    )
 
     for i, fp in enumerate(files):
         try:
             all_chunks.extend(file_fn(fp, repo_path, tokenizer, budget))
         except Exception as e:
             rel = str(fp.relative_to(repo_path)).replace("\\", "/")
-            skipped.append({"file": rel, "reason": f"{type(e).__name__}: {e}"})
+            reason = f"{type(e).__name__}: {e}"
+            skipped.append({"file": rel, "reason": reason})
+            logger.warning(
+                "File skipped during chunking file=%s error_type=%s",
+                rel,
+                type(e).__name__,
+                extra={"stage": "chunking"},
+            )
 
         if on_progress and total > 0:
             on_progress("parsing", int(10 + (i + 1) / total * 20))
 
+    logger.info(
+        "Chunking strategy completed strategy=%s files=%s chunks=%s skipped_files=%s",
+        strategy,
+        total,
+        len(all_chunks),
+        len(skipped),
+        extra={"stage": "chunking"},
+    )
     return all_chunks, skipped
 
 

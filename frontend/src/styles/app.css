@@ -154,6 +154,7 @@ input:focus-visible, textarea:focus-visible { box-shadow: none; }
 .repo-item.active .repo-icon { color: var(--accent); }
 .repo-text { display: flex; flex-direction: column; min-width: 0; }
 .repo-name { font-family: var(--font-mono); font-size: 12.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.repo-branch { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-3); }
 .repo-meta { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-3); }
 .repo-meta.warn { color: var(--amber); }
 .repo-meta.danger { color: var(--red); }

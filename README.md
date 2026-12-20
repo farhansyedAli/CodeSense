@@ -695,9 +695,9 @@ Reads `requirements*.txt` and `package.json` (plus `package-lock.json` when pres
 | Symptom                                               | Cause                                                                      | Fix                                                                     |
 | :---------------------------------------------------- | :------------------------------------------------------------------------- | :---------------------------------------------------------------------- |
 | `NameError: name 'app' is not defined` at startup   | `include_router` was called at module level, not inside `create_app()` | Move all`app.include_router(...)` calls inside `create_app()`       |
-| Browser shows a blank page or the old frontend        | Opening the HTML file directly, or an old build in `frontend/dist`         | Run `npm run dev` in `frontend/` and open `http://localhost:5173`   |
+| Browser shows a blank page or the old frontend        | Opening the HTML file directly, or an old build in `frontend/dist`       | Run `npm run dev` in `frontend/` and open `http://localhost:5173` |
 | `Failed to fetch` / API errors in the browser       | The FastAPI server is not running                                          | Start it with`uvicorn app.main:app --reload --port 8000`              |
-| CORS error in the browser console                     | Frontend opened on a port that does not proxy `/api`                       | Use `http://localhost:5173` (Vite proxy) or `http://localhost:8000` |
+| CORS error in the browser console                     | Frontend opened on a port that does not proxy `/api`                     | Use `http://localhost:5173` (Vite proxy) or `http://localhost:8000` |
 | `Could not establish connection` in the console     | A browser extension, not CodeSense                                         | Ignore it, or test in an incognito window                               |
 | `Repository not found` on `/status` or `/query` | Wrong`repo_id`                                                           | Run`GET /api/repositories` and copy the correct `id`                |
 | `Repository is not ready to be queried`             | Indexing still running                                                     | Poll`/status` until `status` is `ready`                           |

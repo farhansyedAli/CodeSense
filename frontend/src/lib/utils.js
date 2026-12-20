@@ -9,13 +9,30 @@ export const dirName = (path = "") => {
 // Accepts "owner/repo", "github.com/owner/repo" or a full URL and returns a
 // full https URL (the backend requires "github.com" in the URL).
 export function normalizeGithubUrl(input) {
-  let v = input.trim().replace(/\.git$/, "").replace(/\/+$/, "");
+  let v = input.trim().replace(/[?#].*$/, "").replace(/\/+$/, "");
   if (!v) return null;
   v = v.replace(/^https?:\/\//, "").replace(/^www\./, "");
   if (v.startsWith("github.com/")) v = v.slice("github.com/".length);
   const parts = v.split("/").filter(Boolean);
   if (parts.length < 2) return null;
-  return `https://github.com/${parts[0]}/${parts[1]}`;
+  const owner = parts[0];
+  const repository = parts[1].replace(/\.git$/i, "");
+  let branchPath = "";
+  if (parts.length > 2) {
+    if (parts.length !== 4 || parts[2] !== "tree" || !parts[3]) return null;
+    branchPath = `/tree/${parts[3]}`;
+  }
+  return `https://github.com/${owner}/${repository}${branchPath}`;
+}
+
+export function githubBranch(url) {
+  try {
+    const parts = new URL(url).pathname.split("/").filter(Boolean);
+    if (parts.length !== 4 || parts[2] !== "tree") return null;
+    return decodeURIComponent(parts[3]);
+  } catch {
+    return null;
+  }
 }
 
 export function formatNumber(n) {

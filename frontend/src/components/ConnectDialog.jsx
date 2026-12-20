@@ -26,7 +26,8 @@ export default function ConnectDialog({ open, onClose, onConnected }) {
     e.preventDefault();
     const url = normalizeGithubUrl(value);
     if (!url) {
-      setError("Enter a GitHub repository like owner/repo or https://github.com/owner/repo.");
+      setError("Enter owner/repo or a branch URL ending in /tree/<branch>. " +
+        "URL-encode slashes in branch names and omit subfolder paths.");
       return;
     }
     setBusy(true);
@@ -67,7 +68,7 @@ export default function ConnectDialog({ open, onClose, onConnected }) {
             className="mono"
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            placeholder="owner/repository"
+            placeholder="owner/repository or branch URL"
             autoComplete="off"
             spellCheck="false"
             aria-invalid={!!error}

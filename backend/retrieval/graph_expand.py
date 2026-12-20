@@ -12,15 +12,21 @@ graph with no translation.
 
 from __future__ import annotations
 
+import logging
+
 import networkx as nx
+
+logger = logging.getLogger(__name__)
 
 
 def expand_with_graph(
     ranked: list[tuple[int, float]],
     chunks: list[dict],
-    graph: nx.DiGraph,
+    graph: nx.DiGraph | None,
     max_neighbors_per_seed: int = 4,
     max_total_added: int = 10,
+    repo_id: str | None = None,
+    query_id: str | None = None,
 ) -> tuple[list[int], dict[int, dict]]:
     """Add 1-hop graph neighbors of the top-ranked chunks.
 
@@ -31,7 +37,12 @@ def expand_with_graph(
             {"callers": [short_names], "callees": [short_names]}. Short name
             is the part after the last "::".
     """
-    if not ranked or graph is None or graph.number_of_nodes() == 0:
+    context = {"repo_id": repo_id or "-", "query_id": query_id or "-", "stage": "graph_expand"}
+    if not ranked:
+        logger.info("Graph expansion skipped because there are no retrieval seeds", extra=context)
+        return [], {}
+    if graph is None or graph.number_of_nodes() == 0:
+        logger.warning("Graph expansion skipped because graph is unavailable or empty", extra=context)
         return [idx for idx, _ in ranked], {}
 
     id_to_idx: dict[str, int] = {}
@@ -44,11 +55,13 @@ def expand_with_graph(
     seen = set(seeds)
     added: list[int] = []
     graph_ctx: dict[int, dict] = {}
+    matched_seeds = 0
 
     for idx in seeds:
         cid = chunks[idx].get("chunk_id")
         if not cid or cid not in graph:
             continue
+        matched_seeds += 1
 
         callees_ids = [
             n for n in graph.successors(cid)
@@ -74,4 +87,19 @@ def expand_with_graph(
         if len(added) >= max_total_added:
             break
 
+    if matched_seeds == 0:
+        logger.warning(
+            "No retrieved chunk IDs matched graph nodes seeds=%s graph_nodes=%s",
+            len(seeds),
+            graph.number_of_nodes(),
+            extra=context,
+        )
+    else:
+        logger.info(
+            "Graph expansion matched seeds=%s added_neighbors=%s graph_context_seeds=%s",
+            matched_seeds,
+            len(added),
+            len(graph_ctx),
+            extra=context,
+        )
     return seeds + added, graph_ctx

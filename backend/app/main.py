@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import logging
 from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,6 +9,7 @@ from sqlalchemy import update
 
 from app.config import settings
 from app.database import engine, Base
+from app.logging_config import configure_logging
 from app.routers import health, repositories, langgraph_test
 from app.models import Repository
 from app.routers import health, repositories, query, file, langgraph_test
@@ -15,27 +17,40 @@ from app.routers import health, repositories, query, file, langgraph_test
 from app.routers import graph
 from app.routers import security
 
+logger = logging.getLogger(__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup and shutdown events."""
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-        # Indexing runs in a background task, so a restart in the middle of it
-        # leaves the row stuck as pending/indexing. Mark those as failed so they
-        # can be re-indexed or deleted from the UI.
-        await conn.execute(
-            update(Repository)
-            .where(Repository.status.in_(("pending", "indexing")))
-            .values(status="failed", stage="error",
-                    error_message="Indexing was interrupted because the server restarted.")
-        )
-    print("[CodeSense] Database tables ready.")
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+            # Indexing runs in a background task, so a restart in the middle of it
+            # leaves the row stuck as pending/indexing. Mark those as failed so they
+            # can be re-indexed or deleted from the UI.
+            await conn.execute(
+                update(Repository)
+                .where(Repository.status.in_(("pending", "indexing")))
+                .values(status="failed", stage="error",
+                        error_message="Indexing was interrupted because the server restarted.")
+            )
+    except Exception:
+        logger.exception("Application database startup failed")
+        raise
+    logger.info("Application database tables ready")
     yield
     await engine.dispose()
-    print("[CodeSense] Shutdown complete.")
+    logger.info("Application shutdown complete")
 
 
 def create_app() -> FastAPI:
+    log_path = configure_logging()
+    logger.info(
+        "Application startup configured",
+        extra={"retrieval_mode": settings.retrieval_mode, "stage": "startup"},
+    )
+    logger.info("Persistent log file: %s", log_path)
     app = FastAPI(
         title=settings.app_name,
         version=settings.app_version,

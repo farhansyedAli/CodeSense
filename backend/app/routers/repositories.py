@@ -34,9 +34,10 @@ async def connect_repository(
     background: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
-    url = payload.get("url", "").strip()
-    if not url or "github.com" not in url:
-        raise HTTPException(status_code=400, detail="A valid GitHub URL is required.")
+    try:
+        url = svc.normalize_url(payload.get("url", ""))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     # Connecting a repository that is already in the list re-uses its row
     # instead of creating a duplicate.

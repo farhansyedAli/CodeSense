@@ -8,10 +8,14 @@ the progress reporting have changed.
 
 import os
 import json
+import logging
+import re
 import shutil
 import stat
 import subprocess
 import sys
+import time
+import uuid
 from pathlib import Path
 from typing import Callable
 
@@ -26,6 +30,9 @@ from .graph_builder import (
     build_dependency_graph as ast_build_dependency_graph,
     GRAPH_BUILDER_VERSION as AST_GRAPH_BUILDER_VERSION,
 )
+from .github_url import parse_github_url
+
+logger = logging.getLogger(__name__)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -177,25 +184,75 @@ def remove_dir(path: Path) -> None:
         shutil.rmtree(path, onerror=_make_writable_and_retry)
 
 
-def clone_repository(repo_url: str, repo_id: str, pat: str | None = None) -> Path:
-    """Clone a GitHub repo to local disk. Returns the local path."""
+def clone_repository(
+    repo_url: str,
+    repo_id: str,
+    pat: str | None = None,
+    run_id: str | None = None,
+) -> Path:
+    """Clone a GitHub repository or the selected branch to local disk."""
     REPOS_DIR.mkdir(parents=True, exist_ok=True)
     target = REPOS_DIR / repo_id
+    parsed_url = parse_github_url(repo_url)
+    context = {"repo_id": repo_id, "run_id": run_id or "-", "stage": "clone"}
 
     if target.exists():
+        logger.info("Removing previous repository clone", extra=context)
         remove_dir(target)
 
-    url = repo_url
-    if pat and "github.com" in repo_url:
-        url = repo_url.replace("https://", f"https://{pat}@")
+    url = parsed_url.clone_url
+    if pat:
+        url = url.replace("https://", f"https://{pat}@")
 
-    print(f"[pipeline] Cloning {repo_url} -> {target}")
-    result = subprocess.run(
-        ["git", "clone", "--depth=1", url, str(target)],
-        capture_output=True, text=True, timeout=300,
+    logger.info(
+        "Cloning repository branch=%s destination=%s",
+        parsed_url.branch or "default",
+        target,
+        extra=context,
     )
+    command = ["git", "clone", "--depth=1"]
+    if parsed_url.branch is not None:
+        command.extend(["--branch", parsed_url.branch, "--single-branch"])
+    command.extend([url, str(target)])
+    started = time.perf_counter()
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True, text=True, timeout=300,
+        )
+    except subprocess.TimeoutExpired:
+        logger.error("Git clone timed out after 300 seconds", extra=context)
+        raise RuntimeError("git clone timed out after 300 seconds") from None
+    except OSError:
+        logger.exception("Could not start Git clone process", extra=context)
+        raise RuntimeError("could not start Git clone process") from None
     if result.returncode != 0:
-        raise RuntimeError(f"git clone failed: {result.stderr}")
+        safe_stderr = re.sub(
+            r"(https?://)[^/@\s]+@",
+            r"\1[REDACTED]@",
+            result.stderr,
+        )
+        logger.error(
+            "Git clone exited with code %s: %s",
+            result.returncode,
+            safe_stderr.strip()[-2000:],
+            extra=context,
+        )
+        raise RuntimeError(f"git clone failed with exit code {result.returncode}")
+
+    commit = subprocess.run(
+        ["git", "-C", str(target), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    logger.info(
+        "Repository clone completed in %.2fs branch=%s commit=%s",
+        time.perf_counter() - started,
+        parsed_url.branch or "default",
+        commit.stdout.strip() if commit.returncode == 0 else "unavailable",
+        extra=context,
+    )
 
     return target
 
@@ -206,6 +263,7 @@ def index_repository(
     on_progress: Callable[[str, int], None] | None = None,
     pat: str | None = None,
     embedding_model: str = DEFAULT_EMBEDDING_MODEL,
+    run_id: str | None = None,
 ) -> dict:
     """
     Full indexing pipeline for one repository.
@@ -213,87 +271,162 @@ def index_repository(
     on_progress(stage, percent) is called as the pipeline advances.
     Returns a summary dict.
     """
+    run_id = run_id or uuid.uuid4().hex[:12]
+    context = {"repo_id": repo_id, "run_id": run_id}
+
     def report(stage, pct):
+        logger.info(
+            "Indexing progress percent=%s",
+            pct,
+            extra={**context, "stage": stage},
+        )
         if on_progress:
             on_progress(stage, pct)
 
-    # 1. Clone
+    def run_stage(stage, operation):
+        stage_context = {**context, "stage": stage}
+        started = time.perf_counter()
+        logger.info("Indexing stage started", extra=stage_context)
+        try:
+            result = operation()
+        except Exception:
+            logger.exception("Indexing stage failed", extra=stage_context)
+            raise
+        logger.info(
+            "Indexing stage completed duration_seconds=%.3f",
+            time.perf_counter() - started,
+            extra=stage_context,
+        )
+        return result
+
+    parsed_url = parse_github_url(repo_url)
+    logger.info(
+        "Indexing started branch=%s embedding_model=%s chunker=%s token_budget=%s",
+        parsed_url.branch or "default",
+        embedding_model,
+        CHUNKER_NAME,
+        CHUNK_TOKEN_BUDGET,
+        extra=context,
+    )
+
     report("cloning", 5)
-    repo_path = clone_repository(repo_url, repo_id, pat=pat)
+    repo_path = run_stage(
+        "clone",
+        lambda: clone_repository(repo_url, repo_id, pat=pat, run_id=run_id),
+    )
     report("cloning", 10)
 
-    # 2. Load embedding model (needed up-front so the chunker shares its tokenizer
-    #    and token budget with the embedder).
-    model = _load_embedding_model(embedding_model)
+    model = run_stage("embedding_model_load", lambda: _load_embedding_model(embedding_model))
     tokenizer = getattr(model, "tokenizer", None)
     if tokenizer is None:
+        logger.error(
+            "Embedding model has no tokenizer",
+            extra={**context, "stage": "embedding_model_load"},
+        )
         raise ValueError(f"{embedding_model!r} cannot be used for indexing: no tokenizer.")
     budget = CHUNK_TOKEN_BUDGET
 
-    # 3. Chunk
-    chunks, skipped_files = chunk_repository(
-        repo_path, tokenizer, budget,
-        chunker_name=CHUNKER_NAME,
-        on_progress=on_progress,
+    chunks, skipped_files = run_stage(
+        "chunking",
+        lambda: chunk_repository(
+            repo_path, tokenizer, budget,
+            chunker_name=CHUNKER_NAME,
+            on_progress=on_progress,
+        ),
     )
     report("parsing", 30)
-    print(f"[pipeline] {len(chunks)} chunks produced via {CHUNKER_NAME!r}")
-    if skipped_files:
-        print(f"[pipeline] skipped {len(skipped_files)} files")
+    logger.info(
+        "Chunking produced chunks=%s skipped_files=%s",
+        len(chunks),
+        len(skipped_files),
+        extra={**context, "stage": "chunking"},
+    )
+    for skipped in skipped_files[:100]:
+        logger.warning(
+            "File skipped during chunking file=%s error_type=%s",
+            skipped["file"],
+            skipped["reason"].split(":", 1)[0],
+            extra={**context, "stage": "chunking"},
+        )
+    if len(skipped_files) > 100:
+        logger.warning(
+            "Additional skipped files omitted from log count=%s",
+            len(skipped_files) - 100,
+            extra={**context, "stage": "chunking"},
+        )
 
-    # 4. Embed
-    embeddings = generate_embeddings(chunks, model, on_progress=on_progress)
+    embeddings = run_stage(
+        "embedding",
+        lambda: generate_embeddings(chunks, model, on_progress=on_progress),
+    )
+    logger.info(
+        "Embeddings generated shape=%s dtype=%s",
+        embeddings.shape,
+        embeddings.dtype,
+        extra={**context, "stage": "embedding"},
+    )
     report("embedding", 80)
 
-    # 5. Graph
-    graph = build_dependency_graph(chunks, repo_path=repo_path)
+    graph = run_stage(
+        "graph",
+        lambda: build_dependency_graph(chunks, repo_path=repo_path),
+    )
+    logger.info(
+        "Dependency graph built nodes=%s edges=%s",
+        graph.number_of_nodes(),
+        graph.number_of_edges(),
+        extra={**context, "stage": "graph"},
+    )
     report("graph", 90)
 
-    # 6. Persist to disk (chunks.json was unused — dropped).
     index_dir = INDEXES_DIR / repo_id
-    index_dir.mkdir(parents=True, exist_ok=True)
 
-    with open(index_dir / "chunks_full.json", "w") as f:
-        json.dump(chunks, f)   # with code — needed for the query endpoint
-    np.savez_compressed(index_dir / "embeddings.npz", embeddings=embeddings)
+    def persist_chunks():
+        index_dir.mkdir(parents=True, exist_ok=True)
+        with open(index_dir / "chunks_full.json", "w", encoding="utf-8") as f:
+            json.dump(chunks, f)
+        np.savez_compressed(index_dir / "embeddings.npz", embeddings=embeddings)
 
-    # graphml cannot serialize Counter / dict graph-level attrs, so pop them
-    # out and fold them into metadata.json. The graph itself only carries
-    # scalar attrs on nodes/edges.
-    graph_stats = {
-        "edge_counts_by_type":       dict(graph.graph.pop("edge_counts_by_type", {})),
-        "edge_counts_by_source":     dict(graph.graph.pop("edge_counts_by_source", {})),
-        "edge_counts_by_confidence": dict(graph.graph.pop("edge_counts_by_confidence", {})),
-        "node_counts_by_tag":        graph.graph.pop("node_counts_by_tag", {}),
-        "call_phase_stats":          graph.graph.pop("call_phase_stats", {}),
-    }
-    nx.write_graphml(graph, index_dir / "graph.graphml")
+        graph_stats = {
+            "edge_counts_by_type": dict(graph.graph.pop("edge_counts_by_type", {})),
+            "edge_counts_by_source": dict(graph.graph.pop("edge_counts_by_source", {})),
+            "edge_counts_by_confidence": dict(graph.graph.pop("edge_counts_by_confidence", {})),
+            "node_counts_by_tag": graph.graph.pop("node_counts_by_tag", {}),
+            "call_phase_stats": graph.graph.pop("call_phase_stats", {}),
+        }
+        nx.write_graphml(graph, index_dir / "graph.graphml")
 
-    with open(index_dir / "metadata.json", "w") as f:
-        json.dump({
-            "repo_id": repo_id,
-            "repo_url": repo_url,
-            "chunk_count": len(chunks),
-            "graph_nodes": graph.number_of_nodes(),
-            "graph_edges": graph.number_of_edges(),
-            "embedding_model": embedding_model,
-            "embedding_dim": int(embeddings.shape[1]),
-            "chunker_name": CHUNKER_NAME,
-            "token_budget": budget,
-            "graph_builder_version": GRAPH_BUILDER_VERSION,
-            "graph_stats": graph_stats,
-            "skipped_files": skipped_files,
-        }, f, indent=2)
+        with open(index_dir / "metadata.json", "w", encoding="utf-8") as f:
+            json.dump({
+                "repo_id": repo_id,
+                "repo_url": parsed_url.canonical_url,
+                "chunk_count": len(chunks),
+                "graph_nodes": graph.number_of_nodes(),
+                "graph_edges": graph.number_of_edges(),
+                "embedding_model": embedding_model,
+                "embedding_dim": int(embeddings.shape[1]),
+                "chunker_name": CHUNKER_NAME,
+                "token_budget": budget,
+                "graph_builder_version": GRAPH_BUILDER_VERSION,
+                "graph_stats": graph_stats,
+                "skipped_files": skipped_files,
+            }, f, indent=2)
+
+    run_stage("persist_index", persist_chunks)
 
     from retrieval.bm25 import BM25Index
-    bm25 = BM25Index.build(chunks)
-    bm25.save(str(index_dir / "bm25.json"))
-    print(f"[pipeline] BM25 index saved ({len(bm25.df)} terms, "
-          f"{bm25.N} docs, avgdl={bm25.avgdl:.1f})")
+    bm25 = run_stage("bm25_build", lambda: BM25Index.build(chunks))
+    run_stage("bm25_persist", lambda: bm25.save(str(index_dir / "bm25.json")))
+    logger.info(
+        "BM25 index persisted terms=%s documents=%s avg_document_length=%.2f",
+        len(bm25.df),
+        bm25.N,
+        bm25.avgdl,
+        extra={**context, "stage": "bm25_persist"},
+    )
 
     report("complete", 100)
-
-    return {
+    summary = {
         "chunk_count": len(chunks),
         "graph_nodes": graph.number_of_nodes(),
         "graph_edges": graph.number_of_edges(),
@@ -302,3 +435,14 @@ def index_repository(
         "chunker_name": CHUNKER_NAME,
         "skipped_files": skipped_files,
     }
+    logger.info(
+        "Indexing completed chunks=%s graph_nodes=%s graph_edges=%s "
+        "embedding_dim=%s skipped_files=%s",
+        summary["chunk_count"],
+        summary["graph_nodes"],
+        summary["graph_edges"],
+        summary["embedding_dim"],
+        len(skipped_files),
+        extra=context,
+    )
+    return summary

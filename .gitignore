@@ -5,9 +5,9 @@ __pycache__/
 data/repos/
 spike_output/
 data/indexes/
+backend/logs/
 venv_jina/
 graphify-out/
-docs/
 # React frontend
 node_modules/
 frontend/dist/

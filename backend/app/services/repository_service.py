@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import uuid
 from datetime import datetime
 from sqlalchemy import func, select
@@ -6,32 +8,38 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import async_session
 from app.models import Repository
 from indexing.pipeline import INDEXES_DIR, REPOS_DIR, index_repository, remove_dir
+from indexing.github_url import parse_github_url
 
 ACTIVE_STATUSES = ("pending", "indexing")
+logger = logging.getLogger(__name__)
 
 
 def _repo_name_from_url(url: str) -> str:
-    """Extract 'owner/name' from a GitHub URL."""
-    cleaned = url.rstrip("/").removesuffix(".git")
-    parts = cleaned.split("github.com/")[-1].split("/")
-    return "/".join(parts[:2]) if len(parts) >= 2 else cleaned
+    """Extract 'owner/name' from a GitHub repository or branch URL."""
+    return parse_github_url(url).name
 
 
 def normalize_url(url: str) -> str:
-    """https://github.com/Owner/Repo(.git)(/) -> https://github.com/owner/repo"""
-    name = _repo_name_from_url(url.strip())
-    return f"https://github.com/{name}".lower()
+    """Canonicalize a repository URL while preserving its selected branch."""
+    return parse_github_url(url).canonical_url
 
 
 async def find_by_url(db: AsyncSession, url: str) -> Repository | None:
-    """Find an existing record for the same GitHub repository (case-insensitive)."""
-    name = _repo_name_from_url(url.strip()).lower()
+    """Find the record for this repository and branch, not another branch."""
+    target_url = normalize_url(url)
+    name = _repo_name_from_url(url).lower()
     result = await db.execute(
         select(Repository)
         .where(func.lower(Repository.name) == name)
         .order_by(Repository.created_at.desc())
     )
-    return result.scalars().first()
+    for repo in result.scalars():
+        try:
+            if normalize_url(repo.url) == target_url:
+                return repo
+        except ValueError:
+            continue
+    return None
 
 
 async def reset_for_reindex(db: AsyncSession, repo: Repository) -> Repository:
@@ -57,10 +65,11 @@ async def delete_repository(db: AsyncSession, repo: Repository) -> None:
 
 async def create_repository(db: AsyncSession, url: str) -> Repository:
     """Insert a new repository record with status 'pending'."""
+    normalized_url = normalize_url(url)
     repo_id = str(uuid.uuid4())
     repo = Repository(
         id=repo_id,
-        url=url,
+        url=normalized_url,
         name=_repo_name_from_url(url),
         status="pending",
         progress=0,
@@ -90,33 +99,55 @@ async def run_indexing(repo_id: str, url: str) -> None:
     This function opens its own DB session because background tasks run
     after the request session has been closed.
     """
-    async with async_session() as db:
-        repo = await get_repository(db, repo_id)
-        if not repo:
-            return
-        repo.status = "indexing"
-        repo.stage = "starting"
-        repo.progress = 1
-        await db.commit()
-
-    # Progress callback runs synchronously inside the pipeline; we bridge
-    # it back into async DB writes using a small helper.
-    loop = None
-
-    def on_progress(stage: str, percent: int):
-        import asyncio
-        nonlocal loop
-        if loop is None:
-            loop = asyncio.get_event_loop()
-        asyncio.run_coroutine_threadsafe(
-            _update_progress(repo_id, stage, percent), loop
-        )
+    run_id = uuid.uuid4().hex[:12]
+    context = {"repo_id": repo_id, "run_id": run_id}
+    logger.info("Repository indexing task started", extra={**context, "stage": "starting"})
 
     try:
-        import asyncio
-        loop = asyncio.get_event_loop()
+        async with async_session() as db:
+            repo = await get_repository(db, repo_id)
+            if not repo:
+                logger.warning(
+                    "Repository row missing; indexing task will not run",
+                    extra={**context, "stage": "starting"},
+                )
+                return
+            repo.status = "indexing"
+            repo.stage = "starting"
+            repo.progress = 1
+            await db.commit()
+    except Exception:
+        logger.exception("Could not mark repository as indexing", extra=context)
+        raise
+
+    loop = asyncio.get_running_loop()
+
+    def report_progress_write(future, stage: str):
+        try:
+            future.result()
+        except Exception as exc:
+            logger.error(
+                "Could not persist indexing progress stage=%s",
+                stage,
+                exc_info=(type(exc), exc, exc.__traceback__),
+                extra={**context, "stage": stage},
+            )
+
+    def on_progress(stage: str, percent: int):
+        logger.info(
+            "Indexing progress stage=%s percent=%s",
+            stage,
+            percent,
+            extra={**context, "stage": stage},
+        )
+        future = asyncio.run_coroutine_threadsafe(
+            _update_progress(repo_id, stage, percent), loop
+        )
+        future.add_done_callback(lambda completed: report_progress_write(completed, stage))
+
+    try:
         summary = await asyncio.to_thread(
-            index_repository, repo_id, url, on_progress
+            index_repository, repo_id, url, on_progress, run_id=run_id
         )
 
         async with async_session() as db:
@@ -128,15 +159,32 @@ async def run_indexing(repo_id: str, url: str) -> None:
                 repo.chunk_count = summary["chunk_count"]
                 repo.indexed_at = datetime.utcnow()
                 await db.commit()
+        logger.info(
+            "Repository indexing task completed chunks=%s graph_nodes=%s "
+            "graph_edges=%s skipped_files=%s",
+            summary["chunk_count"],
+            summary["graph_nodes"],
+            summary["graph_edges"],
+            len(summary["skipped_files"]),
+            extra={**context, "stage": "complete"},
+        )
 
-    except Exception as e:
-        async with async_session() as db:
-            repo = await get_repository(db, repo_id)
-            if repo:
-                repo.status = "failed"
-                repo.stage = "error"
-                repo.error_message = str(e)[:500]
-                await db.commit()
+    except Exception as exc:
+        logger.exception("Repository indexing task failed", extra={**context, "stage": "error"})
+        try:
+            async with async_session() as db:
+                repo = await get_repository(db, repo_id)
+                if repo:
+                    repo.status = "failed"
+                    repo.stage = "error"
+                    repo.error_message = str(exc)[:500]
+                    await db.commit()
+        except Exception:
+            logger.exception(
+                "Could not persist failed indexing status",
+                extra={**context, "stage": "error"},
+            )
+            raise
 
 
 async def _update_progress(repo_id: str, stage: str, percent: int) -> None:
@@ -146,3 +194,8 @@ async def _update_progress(repo_id: str, stage: str, percent: int) -> None:
             repo.stage = stage
             repo.progress = percent
             await db.commit()
+        else:
+            logger.warning(
+                "Repository row missing while updating progress",
+                extra={"repo_id": repo_id, "stage": stage},
+            )

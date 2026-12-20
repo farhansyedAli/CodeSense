@@ -1,6 +1,6 @@
-# CodeSense — Sprint 1 README
+# CodeSense README
 
-A complete guide to the project structure, architecture, and testing procedure for Sprint 1.
+A guide to the current project structure, architecture, setup, and testing.
 
 ---
 
@@ -18,7 +18,7 @@ Final Year Project · Department of Data Science · University of the Punjab
 ## Table of Contents
 
 1. [What Is CodeSense?](#1-what-is-codesense)
-2. [Sprint 1 Scope](#2-sprint-1-scope)
+2. [Current Capabilities and Scope](#2-current-capabilities-and-scope)
 3. [Project Structure](#3-project-structure)
 4. [How the Pipeline Works](#4-how-the-pipeline-works)
 5. [How the Query Flow Works](#5-how-the-query-flow-works)
@@ -26,7 +26,7 @@ Final Year Project · Department of Data Science · University of the Punjab
 7. [Installation](#7-installation)
 8. [Configuration](#8-configuration)
 9. [Running the Application](#9-running-the-application)
-10. [Testing Sprint 1 End-to-End](#10-testing-sprint-1-end-to-end)
+10. [Testing End-to-End](#10-testing-end-to-end)
 11. [API Reference](#11-api-reference)
 12. [What Works and What Does Not](#12-what-works-and-what-does-not)
 13. [Troubleshooting](#13-troubleshooting)
@@ -48,75 +48,67 @@ CodeSense is built for the person whose task is **understanding** a codebase, no
 
 ---
 
-## 2. Sprint 1 Scope
+## 2. Current Capabilities and Scope
 
-Sprint 1 delivers a **vertical slice** — the smallest version of the system that works end-to-end.
+CodeSense currently provides an end-to-end workflow for understanding Python
+repositories:
 
-| Delivered in Sprint 1                           | Deferred to Later Sprints                    |
-| :---------------------------------------------- | :------------------------------------------- |
-| Connect a public GitHub repository              | Private repositories (Sprint 3)              |
-| Clone, parse, chunk, embed, and graph the code  | Postgres-backed vector storage (Sprint 2)    |
-| Store chunks, embeddings, and the graph on disk | Code-specialized embedding models (Sprint 2) |
-| Ask a natural language question                 | LLM-generated answers (Sprint 4)             |
-| Receive an answer with file:line citations      | Citation-pairing check (Sprint 4)            |
-| Click a citation to view the source             | Streaming responses (Sprint 4)               |
-| View all connected repositories                 | Authentication (Sprint 3)                    |
-| Poll indexing progress                          | Background re-indexing (Sprint 6)            |
+- Connect a GitHub repository or a root-level branch URL, then index it in the
+  background. Branch names containing `/` must be URL-encoded in the URL.
+- Parse and chunk Python source, create dense embeddings, build a dependency
+  graph, and persist the search artifacts locally.
+- Ask natural-language questions using configurable dense, BM25, or hybrid
+  retrieval, with graph-related context available to answer generation.
+- View citations in the source panel, explore architecture and impact views,
+  and scan declared Python/npm dependencies against OSV.dev.
+- Re-index or remove a repository from the UI.
 
-The goal of Sprint 1 is to prove that the entire pipeline can be wired together and demonstrated on real repositories. Everything else builds on this foundation.
-
-**Prototype I acceptance criteria (from D2):**
-The end-to-end flow works reliably on at least three sample Python repositories.
+The application is a prototype: retrieval quality depends on the chunks and
+ranking returned for each question, graph edges are approximate, and dependency
+scanning covers only supported manifests and known OSV advisories. See
+[What Works and What Does Not](#12-what-works-and-what-does-not) for details.
 
 ---
 
 ## 3. Project Structure
 
 ```
-Sprint 1/
+CodeSense/
 │
 ├── backend/                        FastAPI application and indexing logic
 │   ├── app/
 │   │   ├── __init__.py
-│   │   ├── main.py                 FastAPI app factory, router registration,
-│   │   │                           static file mount, CORS middleware
-│   │   ├── config.py               Settings loaded from .env (DB URL, CORS
-│   │   │                           origins, Groq API key)
-│   │   ├── database.py             Async SQLAlchemy engine, session factory,
-│   │   │                           and Base class for ORM models
+│   │   ├── main.py                 FastAPI app, lifecycle, router registration
+│   │   ├── config.py               Database, LLM, and retrieval settings
+│   │   ├── database.py             Async SQLAlchemy engine and sessions
+│   │   ├── logging_config.py       Console and rotating file logging
 │   │   │
 │   │   ├── models/
 │   │   │   └── repository.py       SQLAlchemy model for the repositories table
 │   │   │
 │   │   ├── routers/                HTTP endpoints grouped by concern
-│   │   │   ├── health.py           GET /health
-│   │   │   ├── repositories.py     GET/POST /api/repositories,
-│   │   │   │                       GET /api/repositories/{id}/status
-│   │   │   ├── query.py            POST /api/query — the semantic search endpoint
-│   │   │   ├── file.py             GET /api/file — returns source lines for the
-│   │   │   │                       citation preview panel
-│   │   │   ├── security.py         POST /api/security/analyze — dependency
-│   │   │   │                       vulnerability scan
-│   │   │   └── langgraph_test.py   GET /langgraph-test — Sprint 0 smoke test
+│   │   │   ├── repositories.py     Connect, list, re-index, delete, status
+│   │   │   ├── query.py            Retrieval, graph context, answer, citations
+│   │   │   ├── graph.py            Architecture graph API
+│   │   │   ├── file.py             Cited source lines
+│   │   │   └── security.py         Dependency vulnerability scan
 │   │   │
 │   │   └── services/
-│   │       ├── repository_service.py
-│   │       │                       Business logic: create a repo record,
-│   │       │                       run the indexing pipeline as a background
-│   │       │                       task, update progress in the DB
-│   │       ├── dependency_parser.py
-│   │       │                       Finds and parses requirements*.txt and
-│   │       │                       package.json (no network access)
-│   │       └── osv_service.py
-│   │                               Looks up vulnerabilities on OSV.dev and
-│   │                               computes CVSS scores and severity
+│   │       ├── repository_service.py  Repository lifecycle and indexing task
+│   │       ├── dependency_parser.py   Parses supported dependency manifests
+│   │       ├── osv_service.py         OSV lookups and severity calculations
+│   │       └── llm_service.py         Grounded answers and diagram generation
 │   │
 │   ├── indexing/
-│   │   ├── __init__.py
-│   │   ├── pipeline.py             The core indexing library (refactored from
-│   │   │                           indexing_spike_v3.py). Clones, parses,
-│   │   │                           chunks, embeds, and builds the graph
-│   │   └── graph_example.py        Sprint 0 LangGraph two-agent example
+│   │   ├── pipeline.py             Clone through persisted index artifacts
+│   │   ├── github_url.py           GitHub repository and branch URL parsing
+│   │   ├── chunker.py              Python parsing and chunking strategies
+│   │   ├── embedder.py             Embedding model registry and wrappers
+│   │   └── graph_builder.py        Dependency graph construction
+│   ├── retrieval/                  Dense, BM25, hybrid ranking and graph expansion
+│   ├── tests/                      Backend unit and regression tests
+│   ├── docs/                       Developer and evaluation documentation
+│   ├── logs/                       Generated application log (gitignored)
 │   │
 │   ├── requirements.txt            Python dependencies
 │   ├── .env                        Environment variables (DB URL, API keys)
@@ -133,56 +125,66 @@ Sprint 1/
 │       ├── lib/                    API client, hooks, helpers
 │       └── styles/                 Design tokens (dark/light) and CSS
 │
-├── data/                           All runtime data (not committed to git)
+├── data/                           Runtime data (not committed to git)
 │   ├── repos/                      Cloned GitHub repositories, one folder per
 │   │   └── {repo_id}/              repository, named by its UUID
 │   │
 │   └── indexes/                    Processed artifacts for each repository
 │       └── {repo_id}/
-│           ├── chunks.json         Chunk metadata only (no code text)
-│           ├── chunks_full.json    Chunk metadata + full code text
-│           ├── embeddings.npz      Compressed NumPy matrix of embeddings
-│           ├── graph.graphml       NetworkX graph in GraphML format
-│           └── metadata.json       Repo name, chunk count, model name, etc.
+│           ├── chunks_full.json    Chunk metadata and code
+│           ├── embeddings.npz      Dense embedding matrix
+│           ├── bm25.json           Persisted lexical index
+│           ├── graph.graphml       Dependency graph
+│           └── metadata.json       Branch, model, chunk and graph metadata
 │
-└── docs/                           Sprint plans, demo scripts, architecture docs
-    └── demo_prototype_1.md         Script for the Prototype I demonstration
+└── docs/                           Project-level plans and demo materials
 ```
 
 ### Why the Structure Is Organized This Way
 
 - **`backend/app/`** — everything the HTTP server needs. Routers stay thin; services hold business logic.
-- **`backend/indexing/`** — the pipeline is decoupled from FastAPI. It can be called from a script, a test, or a background task. This is the same code you tested in the spike.
+- **`backend/indexing/` and `backend/retrieval/`** — indexing and search logic are separate from FastAPI routes. Indexing persists local files; the database stores repository records and status.
 - **`frontend/`** — the React app (Vite). In development it runs on its own dev server (`npm run dev`, port 5173) and forwards `/api` calls to FastAPI. After `npm run build`, FastAPI also serves the built app from `frontend/dist/` on port 8000.
-- **`data/`** — never touched by source code, only by the running pipeline. Deleting it forces a full re-index.
+- **`data/`** — holds repository clones and generated indexes. Removing an indexed repository in the UI deletes its clone and index; deleting all of `data/` removes all local repository artifacts.
 - **`docs/`** — anything that is read by a human (sprint plans, demo scripts) lives here.
 
 ---
 
 ## 4. How the Pipeline Works
 
-When you connect a repository, the backend runs a **six-stage pipeline** in the background:
+When you connect or re-index a repository, the backend runs these stages in the
+background:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                          INDEXING PIPELINE                                  │
 │                                                                             │
-│   GitHub URL ──► Clone ──► Parse ──► Chunk ──► Embed ──► Graph ──► Store    │
+│ GitHub URL ──► Clone ──► Parse/chunk ──► Embed ──► Graph ──► BM25 ──► Store │
 │                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Stage 1 — Clone
 
-The URL is validated, and `git clone` downloads the repository to `data/repos/{repo_id}/`. For public repositories, no authentication is needed. Private repositories will use a Personal Access Token in Sprint 3.
+The URL is validated and cloned to `data/repos/{repo_id}/`. A repository URL
+uses the GitHub default branch; a root-level URL such as
+`https://github.com/owner/repo/tree/prototype_1` selects that branch. When a
+branch name contains `/`, encode the slash (for example
+`feature%2Fsearch`). The current connector is for public GitHub repositories.
 
 ### Stage 2 — Parse
 
-Every `.py` file is parsed with **Tree-sitter** into an Abstract Syntax Tree. The parser extracts every function and class along with its exact start line and end line. Files in `site-packages`, `venv`, and `node_modules` are skipped.
+Python source files are parsed with **Tree-sitter**. Functions, classes,
+decorators, and module-level code are grouped into chunks with source line
+ranges. Non-Python files are not embedded for code Q&A; generated and
+environment directories are excluded.
 
 ### Stage 3 — Chunk
 
-The code is split into **chunks** — one chunk per function, one chunk per class, and one "module overview" chunk per file. Each chunk carries:
+The default strategy is `greedy_sibling_merge`. Available strategies are
+`function_level`, `class_level`, `sliding_window`, and
+`greedy_sibling_merge`; all use a 256-token budget and validate chunk
+boundaries. Each chunk carries:
 
 - its file path
 - its start line and end line
@@ -193,17 +195,27 @@ Chunking at function/class level (not at arbitrary character boundaries) is what
 
 ### Stage 4 — Embed
 
-Each chunk is passed through an embedding model (`all-MiniLM-L6-v2` in Sprint 1 — a general-purpose model, upgraded in Sprint 2). The model returns a vector: a list of 384 numbers that captures the semantic meaning of the chunk. Similar code produces similar vectors.
+Each chunk is embedded with `BAAI/bge-small-en-v1.5` by default, producing a
+normalized 384-dimensional vector. Query encoding uses the model's retrieval
+instruction prefix. The model is downloaded on first use and cached locally by
+the model library.
 
 ### Stage 5 — Graph
 
-A directed graph is built from the chunks. Nodes are functions and classes. Edges are added when one chunk's code mentions the name of another chunk's function or class. This produces an approximate call graph. The graph is stored as GraphML.
+A directed dependency/call graph is built from parsed Python symbols and stored
+as GraphML. It is an approximate static graph, not a fully resolved runtime
+call graph.
 
 ### Stage 6 — Store
 
-Everything is written to disk under `data/indexes/{repo_id}/`. The repository's status in PostgreSQL is updated from `indexing` to `ready`.
+The chunks, dense embeddings, BM25 index, graph, and metadata are written under
+`data/indexes/{repo_id}/`. PostgreSQL stores repository records and indexing
+status; vector search is currently performed from the local index files, not
+from pgvector.
 
-The pipeline reports progress at each stage by updating the `progress` column in the `repositories` table. The frontend polls this and shows a live progress bar in the sidebar.
+Indexing progress is persisted to the repository record and shown in the
+sidebar. Stage logs are correlated by repository and indexing run ID; see
+[Pipeline Logs](#pipeline-logs).
 
 ---
 
@@ -215,33 +227,60 @@ When the user types a question, the following happens:
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                             QUERY FLOW                                      │
 │                                                                             │
-│   Question ──► Embed ──► Cosine Similarity ──► Top-5 ──► Groq LLM           │
-│                                                    ──► Answer + Citations   │
+│ Question ──► Filter ──► Dense + BM25 ──► Fuse ──► Graph context ──► LLM     │
+│                                                ──► Answer + Citations       │
 │                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-1. The question is converted into a vector using the same embedding model.
-2. Cosine similarity is computed between the question vector and every chunk vector in the index.
-3. The top 5 chunks are selected (configurable with `LLM_TOP_K`).
-4. The question and the full code of those chunks are sent to a Groq LLM, which writes a Markdown-formatted answer grounded in the chunks and cites file paths and line ranges.
-5. If the LLM is unavailable (no `GROQ_API_KEY`, network error, or Groq error), the endpoint falls back to a template answer that names the top chunk. The response field `answer_source` is `"llm"` or `"fallback"`.
-6. The response includes the answer text and a list of citations with file paths and line ranges.
+1. The API loads the repository's chunks, dense vectors, embedding model,
+   optional BM25 index, and dependency graph.
+2. The configured retrieval mode optionally filters candidates, ranks them
+   using dense cosine similarity and/or BM25, fuses hybrid rankings, and may
+   deduplicate results. See [Retrieval modes](#retrieval-modes).
+3. Up to `LLM_TOP_K` ranked chunks are returned as citations. The API also
+   expands the strongest results by one graph hop and can include those related
+   chunks as additional LLM context.
+4. When configured, Groq receives the question and retrieved code context and
+   generates a grounded answer. The response's `answer_source` is `"llm"` or
+   `"fallback"`; without an available LLM, the fallback identifies the top
+   retrieved code location.
+5. The response includes citations and top results with file paths and line
+   ranges. Generated diagrams may accompany questions where a diagram is useful.
 
 ### What Happens When You Click a Citation
 
-The frontend calls `GET /api/file` with the file path and line number. The backend reads the file from `data/repos/{repo_id}/`, extracts the relevant lines, and returns them. The right-hand panel renders them with the cited lines highlighted.
+The frontend calls `GET /api/file` with the file path and line range. The
+backend reads the cloned source under `data/repos/{repo_id}/` and returns the
+surrounding lines for the source panel.
+
+### Retrieval Modes
+
+Set `RETRIEVAL_MODE` in `backend/.env` to one of the following values:
+
+| Mode                | Dense | BM25 | Filtering | Deduplication | Notes                                             |
+| :------------------ | :---- | :--- | :-------- | :------------ | :------------------------------------------------ |
+| `dense_only`      | Yes   | No   | No        | No            | Dense cosine ranking                              |
+| `dense_filtered`  | Yes   | No   | Yes       | Yes           | Dense ranking after candidate filtering           |
+| `bm25_only`       | No    | Yes  | No        | No            | Lexical BM25 ranking                              |
+| `hybrid`          | Yes   | Yes  | No        | No            | Dense and BM25 rankings fused                     |
+| `hybrid_filtered` | Yes   | Yes  | Yes       | Yes           | Filtered hybrid ranking                           |
+| `hybrid_full`     | Yes   | Yes  | Yes       | Yes           | Default; includes query-type weighting heuristics |
+
+The hybrid modes use reciprocal-rank fusion. If a hybrid mode is selected but
+the BM25 index is unavailable, the pipeline logs a warning and falls back to
+the dense ranking.
 
 ---
 
 ## 6. Prerequisites
 
-| Requirement | Version            | Notes                             |
-| :---------- | :----------------- | :-------------------------------- |
-| Python      | 3.10 or higher     | 3.11 recommended                  |
-| PostgreSQL  | 14 or higher       | With pgvector extension installed |
-| Git         | Any recent version | Must be on PATH                   |
-| Node.js     | 18 or higher       | Needed to run the React frontend  |
+| Requirement | Version            | Notes                              |
+| :---------- | :----------------- | :--------------------------------- |
+| Python      | 3.10 or higher     | Python 3.12 is used in development |
+| PostgreSQL  | 14 or higher       | Stores repository records/status   |
+| Git         | Any recent version | Must be on PATH                    |
+| Node.js     | 18 or higher       | Needed to run the React frontend   |
 
 ---
 
@@ -256,14 +295,15 @@ cd codesense
 
 ### 7.2 Create the Python Virtual Environment
 
-```bash
+```powershell
 cd backend
 python -m venv venv
+.\venv\Scripts\Activate.ps1
+```
 
-# On Windows:
-venv\Scripts\activate
+On macOS/Linux, activate the environment with:
 
-# On macOS/Linux:
+```bash
 source venv/bin/activate
 ```
 
@@ -284,9 +324,11 @@ psql -U postgres
 ```sql
 CREATE DATABASE codesense_dev;
 \c codesense_dev
-CREATE EXTENSION IF NOT EXISTS vector;
 \q
 ```
+
+The current query index is stored in local files; the database does not need
+the pgvector extension for the running application.
 
 ---
 
@@ -298,8 +340,9 @@ Create `backend/.env` with the following contents:
 DEBUG=true
 DATABASE_URL=postgresql+asyncpg://postgres:YOUR_PASSWORD@localhost:5432/codesense_dev
 GROQ_API_KEY=your_groq_api_key
-# Optional (default shown):
-# GROQ_MODEL=openai/gpt-oss-120b
+GROQ_MODEL=openai/gpt-oss-120b
+RETRIEVAL_MODE=hybrid_full
+LLM_TOP_K=5
 ```
 
 Replace `YOUR_PASSWORD` with the password you set during PostgreSQL installation.
@@ -307,6 +350,18 @@ Replace `YOUR_PASSWORD` with the password you set during PostgreSQL installation
 `GROQ_API_KEY` is used to generate answers with an LLM. Create a key in the Groq console and keep it only in your local `.env` (the file is gitignored; never commit it). If the key is empty, `/api/query` still works but returns the template fallback answer.
 
 `GROQ_MODEL` defaults to `openai/gpt-oss-120b`. Groq retires models from time to time, so if answers suddenly fall back, check Groq's deprecation page and set `GROQ_MODEL` to a supported model.
+
+`RETRIEVAL_MODE` selects the retrieval pipeline; the valid values and behavior
+are listed in [Retrieval Modes](#retrieval-modes). `LLM_TOP_K` sets the number
+of ranked results used as citations and the initial graph expansion seeds.
+Changing retrieval configuration requires restarting the backend. A repository
+must be re-indexed if its embedding model or chunking strategy changes.
+
+The indexer defaults to `BAAI/bge-small-en-v1.5` and
+`greedy_sibling_merge`. To choose another chunking strategy, set
+`CODESENSE_CHUNKER` in the shell before starting the backend; supported values
+are `function_level`, `class_level`, `sliding_window`, and
+`greedy_sibling_merge`.
 
 The **Security** tab needs no configuration and no API key. It queries the public [OSV.dev](https://osv.dev) database over HTTPS, so the backend machine needs outbound internet access. Only package names and versions are sent to OSV, never source code.
 
@@ -322,13 +377,13 @@ cd backend
 uvicorn app.main:app --reload --port 8000
 ```
 
-You should see:
+The server creates `backend/logs/codesense.log` automatically and writes
+structured stage logs to both the console and file. Startup output includes
+the active retrieval mode.
 
-```
-[CodeSense] Database tables ready.
-INFO:     Uvicorn running on http://127.0.0.1:8000
-INFO:     Application startup complete.
-```
+You should see Uvicorn startup output and CodeSense application log entries,
+including `Application database tables ready` after the database connection
+succeeds.
 
 **Leave this terminal open.** The server must stay running.
 
@@ -363,28 +418,38 @@ FastAPI then serves the built app from `frontend/dist/` at `http://localhost:800
 
 ---
 
-## 10. Testing Sprint 1 End-to-End
+## 10. Testing End-to-End
 
-This is the exact procedure for verifying the Sprint 1 deliverable.
+Use these steps to verify repository indexing, retrieval, citations, and the
+available analysis views.
 
 ### 10.1 Connect a Repository
 
 **Option A — From the UI**
 
-1. Type a GitHub URL into the URL bar at the top of the page. Example:
+1. Type a GitHub repository or root-level branch URL into the URL bar at the
+   top of the page. Examples:
    ```
    https://github.com/pallets/flask
+   https://github.com/farhansyedAli/CodeSense/tree/prototype_1
    ```
+
+   Branch names containing slashes need URL encoding, such as
+   `/tree/feature%2Fsearch`. Subfolder URLs are not accepted.
 2. Click **Connect / Re-index**.
 3. Watch the sidebar. A new card appears with the repository name.
-4. The card's status updates through: `⏳ cloning`, `⏳ parsing`, `⏳ embedding`, `⏳ graph`, then `✓ Indexed · N chunks`.
+4. The card displays indexing progress and the selected repository branch.
 
 **Option B — From the Terminal**
 
-```bash
-curl -X POST http://localhost:8000/api/repositories \
-  -H "Content-Type: application/json" \
-  -d '{"url": "https://github.com/pallets/flask"}'
+```powershell
+$repository = Invoke-RestMethod `
+  -Uri "http://localhost:8000/api/repositories" `
+  -Method Post `
+  -ContentType "application/json" `
+  -Body (@{ url = "https://github.com/pallets/flask/tree/main" } | ConvertTo-Json)
+$repository
+$repoId = $repository.id
 ```
 
 Response:
@@ -404,34 +469,38 @@ Copy the `id` value — you will use it in the next steps.
 
 Poll the status endpoint using the UUID from the previous step:
 
-```bash
-curl http://localhost:8000/api/repositories/42dd7fd7-aecd-495a-aa6d-780217aca7df/status
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8000/api/repositories/$repoId/status"
 ```
 
-Expected response progression:
+The status response reports the current stage and progress. For example:
 
 ```json
-{"status":"indexing","stage":"cloning","progress":5,"error":null}
-{"status":"indexing","stage":"parsing","progress":30,"error":null}
-{"status":"indexing","stage":"embedding","progress":75,"error":null}
-{"status":"indexing","stage":"graph","progress":90,"error":null}
-{"status":"ready","stage":"complete","progress":100,"error":null}
+{"id":"...","status":"indexing","stage":"cloning","progress":5,"error":null}
+{"id":"...","status":"indexing","stage":"parsing","progress":30,"error":null}
+{"id":"...","status":"indexing","stage":"embedding","progress":75,"error":null}
+{"id":"...","status":"ready","stage":"complete","progress":100,"error":null}
 ```
 
-**Expected indexing time:**
+You can re-index from the UI or with `POST /api/repositories/{repo_id}/reindex`.
+Re-indexing updates the existing repository entry and uses the same saved
+branch URL.
 
-| Repository           | Size     | Time on CPU  |
-| :------------------- | :------- | :----------- |
-| `psf/requests`     | ~10k LOC | 2-4 minutes  |
-| `pallets/flask`    | ~38k LOC | 5-10 minutes |
-| `tiangolo/fastapi` | ~50k LOC | 8-15 minutes |
+Indexing time depends on repository size, available memory/CPU, model download
+state, and network speed.
 
 ### 10.3 Ask a Question
 
-```bash
-curl -X POST http://localhost:8000/api/query \
-  -H "Content-Type: application/json" \
-  -d '{"repo_id": "42dd7fd7-aecd-495a-aa6d-780217aca7df", "question": "How are URL routes registered?"}'
+```powershell
+$query = @{
+  repo_id = $repoId
+  question = "How are URL routes registered?"
+} | ConvertTo-Json
+Invoke-RestMethod `
+  -Uri "http://localhost:8000/api/query" `
+  -Method Post `
+  -ContentType "application/json" `
+  -Body $query
 ```
 
 Expected response:
@@ -461,9 +530,9 @@ Expected response:
 5. The answer appears in the chat with clickable citation chips.
 6. Click a citation. The right-hand panel opens showing the source file with the cited lines highlighted.
 
-### 10.5 Verify on Three Repositories
+### 10.5 Suggested Smoke-Test Repositories
 
-Per the Sprint 1 acceptance criteria, verify the flow on **at least three repositories**:
+These repositories provide a useful range of project sizes:
 
 | # | Repository           | URL                                     | Purpose                              |
 | :- | :------------------- | :-------------------------------------- | :----------------------------------- |
@@ -471,7 +540,7 @@ Per the Sprint 1 acceptance criteria, verify the flow on **at least three reposi
 | 2 | `pallets/flask`    | `https://github.com/pallets/flask`    | Medium — the standard test case     |
 | 3 | `tiangolo/fastapi` | `https://github.com/tiangolo/fastapi` | Large — stresses the pipeline       |
 
-For each, record in `docs/prototype_1_notes.md`:
+For each repository, record:
 
 - Indexing time
 - Chunk count
@@ -511,13 +580,28 @@ For `tiangolo/fastapi`:
 
 To call the endpoint directly:
 
-```bash
-curl -X POST http://localhost:8000/api/security/analyze \
-  -H "Content-Type: application/json" \
-  -d '{"repo_id": "42dd7fd7-aecd-495a-aa6d-780217aca7df"}'
+```powershell
+$body = @{ repo_id = $repoId } | ConvertTo-Json
+Invoke-RestMethod `
+  -Uri "http://localhost:8000/api/security/analyze" `
+  -Method Post `
+  -ContentType "application/json" `
+  -Body $body
 ```
 
 A repository with up-to-date dependencies usually reports no vulnerabilities. To see results in the table, index a project that pins older versions of popular packages.
+
+### 10.8 Run Backend Tests
+
+From the repository root, run:
+
+```powershell
+.\backend\venv\Scripts\python.exe -m pytest backend\tests -rs
+```
+
+Some chunker tests use a local Flask repository fixture and are skipped when
+that fixture is not present. The GitHub URL, graph-builder, and logging tests
+run without it.
 
 ---
 
@@ -525,16 +609,19 @@ A repository with up-to-date dependencies usually reports no vulnerabilities. To
 
 All endpoints are served by FastAPI. Interactive documentation is available at `http://localhost:8000/docs`.
 
-| Method   | Endpoint                               | Purpose                                     |
-| :------- | :------------------------------------- | :------------------------------------------ |
-| `GET`  | `/health`                            | Health check                                |
-| `GET`  | `/api/repositories`                  | List all connected repositories             |
-| `POST` | `/api/repositories`                  | Connect a new repository                    |
-| `GET`  | `/api/repositories/{repo_id}/status` | Get indexing status and progress            |
-| `POST` | `/api/query`                         | Ask a question about an indexed repository  |
-| `GET`  | `/api/file`                          | Fetch source lines for the citation preview |
-| `POST` | `/api/security/analyze`              | Scan dependencies for known vulnerabilities |
-| `GET`  | `/langgraph-test`                    | Sprint 0 LangGraph smoke test               |
+| Method     | Endpoint                                | Purpose                                     |
+| :--------- | :-------------------------------------- | :------------------------------------------ |
+| `GET`    | `/health`                             | Health check                                |
+| `GET`    | `/api/repositories`                   | List all connected repositories             |
+| `POST`   | `/api/repositories`                   | Connect a new repository                    |
+| `POST`   | `/api/repositories/{repo_id}/reindex` | Re-index an existing repository             |
+| `DELETE` | `/api/repositories/{repo_id}`         | Delete its record, clone, and index         |
+| `GET`    | `/api/repositories/{repo_id}/status`  | Get indexing status and progress            |
+| `POST`   | `/api/query`                          | Ask a question about an indexed repository  |
+| `GET`    | `/api/file`                           | Fetch source lines for the citation preview |
+| `GET`    | `/api/graph/{repo_id}`                | Get package, module, or function graph data |
+| `POST`   | `/api/security/analyze`               | Scan dependencies for known vulnerabilities |
+| `GET`    | `/langgraph-test`                     | LangGraph smoke-test endpoint               |
 
 ### Request and Response Shapes
 
@@ -653,57 +740,94 @@ Reads `requirements*.txt` and `package.json` (plus `package-lock.json` when pres
 
 ## 12. What Works and What Does Not
 
-### ✅ Working in Sprint 1
+### ✅ Available
 
-- Connecting public GitHub repositories via URL
+- Connecting public GitHub repositories and selecting root-level branches
 - Background indexing without blocking the API
 - Live progress reporting in the sidebar
-- Chunking at function/class boundaries with exact line ranges
-- Persisting chunks, embeddings, and the graph to disk
-- Semantic retrieval over the indexed chunks
-- Answers with clickable citations
-- LLM-generated, formatted answers grounded in the retrieved chunks (with a template fallback)
+- Tree-sitter parsing and configurable Python chunking strategies with line ranges
+- Persisting chunk text, BGE embeddings, BM25 data, graph, and metadata on disk
+- Dense, BM25, and hybrid retrieval, selectable with `RETRIEVAL_MODE`
+- Graph context expansion for query answers
+- Groq-generated answers grounded in retrieved code, with a template fallback
+- Clickable citations, source preview, architecture graph, and impact view
 - Dependency vulnerability scan for `requirements.txt` and `package.json`: known CVEs, CVSS severity, and fix versions in the Security tab
-- Citation preview that opens the source file at the exact line range
-- Listing all connected repositories
+- Repository listing, re-indexing, and deletion
+- Correlated console and rotating file logs for indexing and retrieval
 
 ### ⚠️ Working but Limited
 
-- **Answer generation** uses a Groq LLM over the top 5 retrieved chunks, so an answer is only as good as retrieval: if the right code is not in those chunks, the answer will be incomplete or say so. Citations are not yet verified automatically (the citation-pairing check is planned for Sprint 4).
-- **The graph** uses identifier matching, not real call resolution. It is directionally useful but not precise. Sprint 5 upgrades it.
-- **The embedding model** is `all-MiniLM-L6-v2` (general-purpose). It works but is not tuned for code. Sprint 2 replaces it.
-- **Storage** is files on disk. Sprint 2 moves it to PostgreSQL + pgvector.
-- **No authentication.** Sprint 3 adds it.
+- **Answer quality** depends on whether retrieval returns the relevant code. `hybrid_full` is the default, but no retrieval mode guarantees a complete answer. Inspect citations and the ranked results when validating responses.
+- **Graph expansion** uses a static dependency graph and is approximate; it does not resolve every runtime call or dynamic behavior.
+- **Index storage** is local files under `data/`; PostgreSQL stores repository metadata and status, not embedding vectors.
+- **Embedding and chunking changes** require re-indexing repositories so chunks and vectors remain compatible.
+- **No authentication** is implemented; the current UI/API is intended for local or trusted environments.
 - **The dependency scan** checks declared versions only. When a file uses a range (`>=2.0`, `^4.17.0`) and there is no lockfile entry, the lowest allowed version is checked and marked *inferred*, which can over-report. Transitive dependencies are not scanned, only Python (`requirements*.txt`) and npm (`package.json`) are supported, and CVSS v4-only advisories show as *Unknown* severity. See [section 14](#14-dependency-security-analysis).
 
-### ❌ Not in Sprint 1
+### ❌ Not Implemented
 
 - Private repositories
-- User accounts and sessions
-- LLM-generated answers with the citation-pairing check
-- Impact analysis
-- Architecture diagram view
+- User accounts and authentication
+- Automated verification that every generated citation supports its claim
 - Source-code security scan (static analysis of the code itself; dependency scanning is covered in [section 14](#14-dependency-security-analysis))
-- Role-based onboarding
 - Streaming responses
-- Repository deletion
 
 ---
 
 ## 13. Troubleshooting
 
-| Symptom                                               | Cause                                                                      | Fix                                                                     |
-| :---------------------------------------------------- | :------------------------------------------------------------------------- | :---------------------------------------------------------------------- |
-| `NameError: name 'app' is not defined` at startup   | `include_router` was called at module level, not inside `create_app()` | Move all`app.include_router(...)` calls inside `create_app()`       |
-| Browser shows a blank page or the old frontend        | Opening the HTML file directly, or an old build in `frontend/dist`       | Run `npm run dev` in `frontend/` and open `http://localhost:5173` |
-| `Failed to fetch` / API errors in the browser       | The FastAPI server is not running                                          | Start it with`uvicorn app.main:app --reload --port 8000`              |
-| CORS error in the browser console                     | Frontend opened on a port that does not proxy `/api`                     | Use `http://localhost:5173` (Vite proxy) or `http://localhost:8000` |
-| `Could not establish connection` in the console     | A browser extension, not CodeSense                                         | Ignore it, or test in an incognito window                               |
-| `Repository not found` on `/status` or `/query` | Wrong`repo_id`                                                           | Run`GET /api/repositories` and copy the correct `id`                |
-| `Repository is not ready to be queried`             | Indexing still running                                                     | Poll`/status` until `status` is `ready`                           |
-| Indexing appears stuck at a stage                     | The pipeline crashed silently                                              | Check the backend terminal for`[pipeline]` errors                     |
-| `git: command not found`                            | Git not on PATH                                                            | Install Git and restart the terminal                                    |
-| Out-of-memory during embedding of a large repo        | `all-MiniLM-L6-v2` batches 32 chunks at a time                           | Reduce`batch_size` in `pipeline.py` or test on a smaller repository |
+| Symptom                                              | Cause                                                                 | Fix                                                                           |
+| :--------------------------------------------------- | :-------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| Backend fails during startup                         | Database is unavailable or `DATABASE_URL` is invalid                | Check PostgreSQL is running and verify `backend/.env`                       |
+| Browser shows a blank page or the old frontend       | Opening the HTML file directly, or an old build in `frontend/dist`  | Run `npm run dev` in `frontend/` and open `http://localhost:5173`       |
+| `Failed to fetch` / API errors in the browser      | The FastAPI server is not running                                     | Start it from `backend/` with `uvicorn app.main:app --reload --port 8000` |
+| CORS error in the browser console                    | Frontend opened on a port that does not proxy `/api`                | Use `http://localhost:5173` (Vite proxy) or `http://localhost:8000`       |
+| `Could not establish connection` in the console    | A browser extension, not CodeSense                                    | Ignore it, or test in an incognito window                                     |
+| `Repository not found` on `/status`              | Wrong `repo_id`                                                     | Run `GET /api/repositories` and copy the correct `id`                     |
+| `Repository is not ready to be queried`            | Indexing still running                                                | Poll`/status` until `status` is `ready`                                 |
+| Indexing appears stuck or fails                      | A clone, model, parsing, embedding, graph, or persistence step failed | Check `backend/logs/codesense.log` for the failed stage and run ID          |
+| `git: command not found`                           | Git not on PATH                                                       | Install Git and restart the terminal                                          |
+| Query unexpectedly uses another retrieval strategy   | `RETRIEVAL_MODE` differs from the intended mode                     | Check `backend/.env`, restart the backend, then inspect query logs          |
+| Hybrid retrieval falls back to dense results         | BM25 data is missing or could not be loaded                           | Check the `bm25_load`/`bm25_rank` stages; re-index the repository         |
+| Query returns a model or index error                 | Index metadata and available model/files are incompatible             | Re-index after checking the `index_load` and `model_load` log entries     |
+| Out-of-memory during embedding of a large repository | The dense model is processing many chunks                             | Try a smaller repository or a lighter supported embedding model               |
+
+### Pipeline Logs
+
+The backend creates `backend/logs/codesense.log` automatically. Logs are
+written to both the server console and a rotating UTF-8 file (10 MiB per file,
+up to five backups). Each record includes a stage and, where applicable, a
+repository ID, indexing run ID, query ID, and retrieval mode. Query text and
+retrieved code snippets are not intentionally included in pipeline stage
+messages.
+
+To follow the log from PowerShell while running the app from the repository
+root:
+
+```powershell
+Get-Content .\backend\logs\codesense.log -Wait
+```
+
+To enable debug-level logging, set the environment variable in the same shell
+before starting the backend:
+
+```powershell
+$env:CODESENSE_LOG_LEVEL = "DEBUG"
+Set-Location .\backend
+.\venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+For a query, search the log by its `query_id` and follow the stages from
+`request` through `index_load`, `bm25_load`, `retrieve`, `graph_expand`, and
+`answer_generation`. The retrieval record includes the selected mode and
+whether dense ranking, BM25 ranking, filtering, deduplication, and fusion ran.
+For indexing, find the `run_id` and inspect `clone`, `embedding_model_load`,
+`chunking`, `embedding`, `graph`, `persist_index`, and BM25 stages in order.
+
+To compare retrieval modes, change `RETRIEVAL_MODE` in `backend/.env` to one of
+the [supported modes](#retrieval-modes), restart the backend, and ask the same
+question against the same indexed repository. No re-index is required when
+only the retrieval mode changes.
 
 ### Checking the Database Directly
 
@@ -719,18 +843,9 @@ ORDER BY created_at DESC;
 
 ### Cleaning Up a Repository
 
-To force a fresh index, delete the DB row and the folders:
-
-```sql
-DELETE FROM repositories WHERE id = '<repo_id>';
-```
-
-```bash
-rmdir /s "data\repos\<repo_id>"
-rmdir /s "data\indexes\<repo_id>"
-```
-
-Then connect it again from the UI.
+Use the repository's **Delete** action in the sidebar. It removes the database
+record, cloned source, and index files. Connect the repository again to create a
+fresh index.
 
 ---
 
@@ -798,14 +913,11 @@ Inferred versions can over-report, because pip or npm usually install a newer re
 
 ---
 
-## Sprint 1 Status
+## Project Status
 
-**Deliverable:** Prototype I — an end-to-end vertical slice that connects a public GitHub repository, indexes it, and answers natural language questions with file:line citations.
-
-**Acceptance criteria:** The flow works on at least three Python repositories.
-
-**Next sprint:** Sprint 2 — Indexing Deep-Dive and Quality Benchmarking. Sprint 2 will replace the current embedding model with a code-specialized one, add sparse BM25 retrieval, tune fusion weights, and produce Recall@k measurements against a hand-labelled evaluation set.
-
----
-
-*End of README — Sprint 1*
+The application supports repository indexing and branch selection, file-based
+dense and BM25 indexes, hybrid retrieval, graph-backed context, citations,
+architecture/impact views, and dependency vulnerability checks. See
+[Current Capabilities and Scope](#2-current-capabilities-and-scope) and
+[What Works and What Does Not](#12-what-works-and-what-does-not) for current
+behavior and limitations.
